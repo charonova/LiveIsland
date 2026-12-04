@@ -26,7 +26,7 @@ LiveIsland is a macOS app (Swift, SwiftUI + AppKit, no package dependencies) tha
 
 ```bash
 ./scripts/TEST.sh                 # all tests (adds the Testing plugin path on Command Line Tools)
-./scripts/BUILD.sh                # → build/LiveIsland.app (builds the adapter with CMake once)
+./scripts/BUILD.sh                # → build/LiveIsland.app, installed over the copy in /Applications and opened (INSTALL=0: build only)
 pkill -x LiveIsland; open build/LiveIsland.app
 open "liveisland://open"          # open the island without the mouse
 /usr/bin/log show --last 5m --predicate 'subsystem == "com.aissam.liveisland"'

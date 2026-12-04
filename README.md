@@ -172,7 +172,7 @@ Measured on an M4 Pro with Claude Code and Codex running and Spotify playing: un
 
 ```bash
 git clone https://github.com/charonova/LiveIsland.git && cd LiveIsland
-./scripts/BUILD.sh     # builds build/LiveIsland.app; drag it to /Applications
+./scripts/BUILD.sh     # builds LiveIsland and installs it in /Applications, replacing any older copy
 ./scripts/TEST.sh      # runs the tests
 ```
 
