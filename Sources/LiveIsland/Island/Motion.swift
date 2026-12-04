@@ -27,7 +27,8 @@ enum Motion {
 }
 
 /// A symbol that pulses for attention (a call, a finished timer), and holds still under
-/// Reduce Motion: its color already says enough.
+/// Reduce Motion: the symbol and the word beside it already say enough (the island is
+/// black, white and grey, so no colour is carrying the meaning).
 struct PulsingSymbol: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

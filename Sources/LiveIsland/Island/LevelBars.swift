@@ -4,32 +4,51 @@ import SwiftUI
 
 /// The waveform beside a track: bars that move with the real sound, or the animated symbol
 /// when LiveIsland can't hear it (turned off, not allowed, or before macOS 14.2).
+///
+/// YBZ is black, white and grey: the waveform is drawn in `color` only when that's a grey (a
+/// `YBZ.Palette` text role); anything with a hue, such as the artwork's accent, draws as
+/// `textPrimary`. The song's colour belongs to the glass tint, never to the bars.
 struct Waveform: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.self) private var environment
     @ObservedObject var meter: AudioLevelMeter
     let style: LevelBarsView.Style
-    let color: Color
+    var color: Color = YBZ.Palette.textPrimary
     let playing: Bool
+
+    /// `color` if it's a grey here, otherwise YBZ's primary text.
+    private var mono: Color { Self.mono(color, in: environment) }
 
     var body: some View {
         ZStack {
             if meter.isAvailable {
                 // Kept on screen even while the symbol shows, so the meter knows to keep
                 // listening and can switch back the moment sound arrives.
-                LevelBars(meter: meter, style: style, color: color, live: playing)
+                LevelBars(meter: meter, style: style, color: mono, live: playing)
                     .opacity(meter.isHearing ? 1 : 0)
             }
             if !meter.isAvailable || !meter.isHearing {
                 Image(systemName: "waveform")
                     .font(.system(size: style.symbolSize, weight: .semibold))
-                    .foregroundStyle(color)
+                    .foregroundStyle(mono)
                     .symbolEffect(.variableColor.iterative.reversing, isActive: playing && !reduceMotion)
             }
         }
         .frame(width: style.size.width, height: style.size.height)
-        .animation(.easeInOut(duration: 0.25), value: meter.isHearing)
+        .animation(YBZ.Timing.reduced(YBZ.Timing.dialog, reduceMotion), value: meter.isHearing)
         // It only shows that sound plays, which the track's own label already says.
         .accessibilityHidden(true)
+    }
+
+    /// Lets greys through and turns any hue into `textPrimary`, resolved for this environment
+    /// (the island is always dark, whatever the system's appearance).
+    static func mono(_ color: Color, in environment: EnvironmentValues) -> Color {
+        let resolved = color.resolve(in: environment)
+        let channels = [resolved.red, resolved.green, resolved.blue]
+        guard let high = channels.max(), let low = channels.min(), high - low < 0.02 else {
+            return YBZ.Palette.textPrimary
+        }
+        return color
     }
 }
 
@@ -46,27 +65,31 @@ private struct LevelBars: NSViewRepresentable {
     }
 
     func updateNSView(_ view: LevelBarsView, context: Context) {
-        view.color = NSColor(color)
+        // Resolved here, in SwiftUI's environment: the layers can't follow the island's dark
+        // scheme on their own, and would otherwise draw a light appearance's near-black.
+        let resolved = color.resolve(in: context.environment)
+        view.color = NSColor(srgbRed: CGFloat(resolved.red), green: CGFloat(resolved.green),
+                             blue: CGFloat(resolved.blue), alpha: CGFloat(resolved.opacity))
         view.isLive = live
     }
 }
 
-/// Capsules that grow from their middle, bass in the center and treble at the edges, with a
-/// soft glow in the artwork's color. The meter sets new heights 30 times a second and Core
-/// Animation glides between them, so motion stays smooth at any refresh rate.
+/// Capsules that grow from their middle, bass in the center and treble at the edges, in YBZ's
+/// greys: a white core fading to `text-secondary` at both ends, no glow. The meter sets new
+/// heights 30 times a second and Core Animation glides between them, so motion stays smooth at
+/// any refresh rate.
 final class LevelBarsView: NSView {
     struct Style {
         var bars: Int
         var width: CGFloat
         var gap: CGFloat
         var height: CGFloat
-        var glow: CGFloat
         var symbolSize: CGFloat
 
         /// Beside the notch.
-        static let compact = Style(bars: 5, width: 3, gap: 2.2, height: 16, glow: 3, symbolSize: 13)
+        static let compact = Style(bars: 5, width: 3, gap: 2.2, height: 16, symbolSize: YBZ.Size.iconSmall)
         /// Next to the track title.
-        static let large = Style(bars: 7, width: 3.6, gap: 2.8, height: 24, glow: 5, symbolSize: 18)
+        static let large = Style(bars: 7, width: 3.6, gap: 2.8, height: 24, symbolSize: YBZ.Size.iconMedium)
 
         var size: CGSize {
             CGSize(width: CGFloat(bars) * width + CGFloat(bars - 1) * gap, height: height)
@@ -74,7 +97,7 @@ final class LevelBarsView: NSView {
     }
 
     weak var meter: AudioLevelMeter?
-    var color: NSColor = .systemPink {
+    var color: NSColor = .white {
         didSet { if color != oldValue { applyColor() } }
     }
     /// Paused bars settle into dots.
@@ -91,7 +114,6 @@ final class LevelBarsView: NSView {
 
     private let style: Style
     private var occlusionToken: NSObjectProtocol?
-    private let glow = CALayer()
     private var bars: [CAGradientLayer] = []
     private var heights: [CGFloat]
 
@@ -101,10 +123,6 @@ final class LevelBarsView: NSView {
         super.init(frame: CGRect(origin: .zero, size: style.size))
         wantsLayer = true
         layer?.masksToBounds = false
-        glow.shadowOffset = .zero
-        glow.shadowRadius = style.glow
-        glow.shadowOpacity = 0.75
-        layer?.addSublayer(glow)
         let center = CGFloat(style.bars - 1) / 2
         for index in 0..<style.bars {
             let bar = CAGradientLayer()
@@ -170,7 +188,8 @@ final class LevelBarsView: NSView {
 
     private func rest() {
         heights = Array(repeating: style.width, count: style.bars)
-        place(duration: 0.35, timing: .easeInEaseOut)
+        // YBZ's layout step: 300 ms, easing out.
+        place(duration: 0.3, timing: .easeOut)
     }
 
     private func place(duration: CFTimeInterval, timing: CAMediaTimingFunctionName = .linear) {
@@ -182,28 +201,23 @@ final class LevelBarsView: NSView {
             CATransaction.setDisableActions(true)
         }
         let originX = (bounds.width - style.size.width) / 2
-        let path = CGMutablePath()
         for (index, bar) in bars.enumerated() {
             let height = heights[index]
-            let rect = CGRect(x: originX + CGFloat(index) * (style.width + style.gap), y: bounds.midY - height / 2,
-                              width: style.width, height: height)
-            bar.frame = rect
-            path.addRoundedRect(in: rect, cornerWidth: style.width / 2, cornerHeight: style.width / 2)
+            bar.frame = CGRect(x: originX + CGFloat(index) * (style.width + style.gap), y: bounds.midY - height / 2,
+                               width: style.width, height: height)
         }
-        glow.frame = bounds
-        glow.shadowPath = path
         CATransaction.commit()
     }
 
     private func applyColor() {
-        // A hot, lighter core fading to the artwork's color at both ends, like a lit filament.
-        let base = color.usingColorSpace(.sRGB) ?? color
-        let core = base.blended(withFraction: 0.55, of: .white) ?? base
-        let colors = [base.cgColor, core.cgColor, base.cgColor]
+        // The grey itself in the middle, a step dimmer at both ends: YBZ's `text-secondary`
+        // (#c7c7c7) against `text-primary` white, applied to whatever grey was asked for.
+        let core = color.usingColorSpace(.sRGB) ?? color
+        let ends = core.blended(withFraction: 1 - 0xC7 / 255.0, of: .black) ?? core
+        let colors = [ends.cgColor, core.cgColor, ends.cgColor]
         CATransaction.begin()
-        CATransaction.setAnimationDuration(0.4)
+        CATransaction.setAnimationDuration(0.2)
         for bar in bars { bar.colors = colors }
-        glow.shadowColor = base.cgColor
         CATransaction.commit()
     }
 }

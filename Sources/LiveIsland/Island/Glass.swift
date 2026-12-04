@@ -8,20 +8,19 @@ extension View {
             glassEffect(Glass.regular.tint(tint).interactive(interactive), in: shape)
         } else {
             background(.ultraThinMaterial, in: shape)
-                .overlay(shape.stroke(Color.white.opacity(0.12), lineWidth: 0.5))
+                .overlay(shape.stroke(YBZ.Glass.hairline, lineWidth: YBZ.Size.hairline))
         }
     }
 
+    /// A button on glass. The prominent one is YBZ's primary action (white on black, solid):
+    /// the system's prominent styles fill with the accent colour, and YBZ has none. The others
+    /// stay Liquid Glass, whose label is already grey.
     @ViewBuilder
     func glassButton(prominent: Bool = false) -> some View {
-        if #available(macOS 26, *) {
-            if prominent {
-                buttonStyle(.glassProminent)
-            } else {
-                buttonStyle(.glass)
-            }
-        } else if prominent {
-            buttonStyle(.borderedProminent)
+        if prominent {
+            buttonStyle(.ybzPrimary)
+        } else if #available(macOS 26, *) {
+            buttonStyle(.glass)
         } else {
             buttonStyle(.bordered)
         }

@@ -8,40 +8,41 @@ struct WelcomeHint: View {
     let layout: IslandLayout
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: YBZ.Space.s3) {
+            // A grey glass well with a white outline icon: no colour, no gradient.
             Image(systemName: "cursorarrow.motionlines")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(LinearGradient(colors: [.pink, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .font(.system(size: YBZ.Size.iconMedium, weight: .semibold))
+                .foregroundStyle(YBZ.Palette.iconActive)
+                .frame(width: YBZ.Size.control, height: YBZ.Size.control)
+                .background(RoundedRectangle(cornerRadius: YBZ.Radius.control, style: .continuous).fill(YBZ.Glass.active))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("LiveIsland is running").font(.system(size: 14, weight: .bold)).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: YBZ.Space.s1) {
+                Text("LiveIsland is running")
+                    .ybzText(.title)
+                    .foregroundStyle(YBZ.Palette.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 Text(pointingHint)
-                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.65))
+                    .ybzText(.caption)
+                    .foregroundStyle(YBZ.Palette.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    Button("Got It") { model.collapse() }
-                        .glassButton(prominent: true)
+                // One primary action; the rest are ghost buttons.
+                HStack(spacing: YBZ.Space.s2) {
+                    Button("Got it") { model.collapse() }
+                        .buttonStyle(.ybzPrimary)
                     if model.hasNoSwitcher {
-                        Button("Set Up Account Switching") { model.openSettings(.accounts) }
-                            .glassButton()
+                        Button("Set up account switching") { model.openSettings(.accounts) }
+                            .buttonStyle(.ybzGhost)
                             .help("claude-swap and ccswap switch Claude Code and Codex accounts, by hand or before one runs out")
                     }
                     Button("Settings") { model.openSettings(.island) }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .buttonStyle(.ybzGhost)
                 }
-                .controlSize(.small)
-                .padding(.top, 4)
+                .padding(.top, YBZ.Space.s2)
             }
             Spacer(minLength: 0)
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(white: 0.1)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
+        // A YBZ card on the island's glass: 16pt radius, a hairline, no shadow.
+        .ybzGlassCard(padding: YBZ.Space.s4)
     }
 
     /// Where to point, as the island sits on this display.
