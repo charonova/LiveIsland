@@ -33,6 +33,8 @@ struct IslandLayout: Equatable {
 
     static let wingWidth: CGFloat = 72
     static let expandedSize = CGSize(width: 680, height: 300)
+    /// The open island never gets shorter than this, whatever its page measures.
+    static let minimumExpandedHeight: CGFloat = 160
     /// The window is always this big; everything outside the island is transparent and click-through.
     static let canvas = CGSize(width: 760, height: 370)
 
@@ -63,9 +65,12 @@ struct IslandLayout: Equatable {
     /// Room the open island's header leaves in the middle: the camera's, on the notch.
     var headerGap: CGFloat { isFloating ? 24 : notch.width }
 
-    func size(expanded: Bool, active: Bool) -> CGSize {
+    /// `height` is what the open page needs, if it needs less than the full size.
+    func size(expanded: Bool, active: Bool, height: CGFloat? = nil) -> CGSize {
         if expanded {
-            return CGSize(width: max(Self.expandedSize.width, notch.width + 440), height: Self.expandedSize.height)
+            let full = Self.expandedSize.height
+            return CGSize(width: max(Self.expandedSize.width, notch.width + 440),
+                          height: min(full, max(height ?? full, Self.minimumExpandedHeight)))
         }
         if active { return CGSize(width: notch.width + 2 * Self.wingWidth, height: notch.height) }
         // Idle: exactly the notch, so it disappears into it. A floating pill stays visible, so it
@@ -81,8 +86,8 @@ struct IslandLayout: Equatable {
     }
 
     /// Where the island is on screen, for hover and click-through.
-    func islandFrame(expanded: Bool, active: Bool) -> CGRect {
-        let size = size(expanded: expanded, active: active)
+    func islandFrame(expanded: Bool, active: Bool, height: CGFloat? = nil) -> CGRect {
+        let size = size(expanded: expanded, active: active, height: height)
         if let floating { return floating.island(size: size) }
         // Without a notch, an idle island still answers to the mouse along the top edge.
         let height = max(size.height, hasNotch ? 0 : 6)
@@ -96,8 +101,8 @@ struct IslandLayout: Equatable {
     }
 
     /// How far the island's centre sits from the window's, so it can slide clear of a screen edge.
-    func horizontalOffset(expanded: Bool, active: Bool) -> CGFloat {
-        islandFrame(expanded: expanded, active: active).midX - windowFrame.midX
+    func horizontalOffset(expanded: Bool, active: Bool, height: CGFloat? = nil) -> CGFloat {
+        islandFrame(expanded: expanded, active: active, height: height).midX - windowFrame.midX
     }
 }
 
@@ -337,7 +342,7 @@ final class IslandController {
 
     private func clicked(at point: CGPoint) {
         guard model.isExpanded, follow == nil, let layout else { return }
-        let island = layout.islandFrame(expanded: true, active: model.primary != nil)
+        let island = layout.islandFrame(expanded: true, active: model.primary != nil, height: model.expandedHeight)
         if !island.insetBy(dx: -6, dy: -6).contains(point) { model.collapse() }
     }
 
@@ -549,7 +554,7 @@ final class IslandController {
         guard model.isHovering || layout.windowFrame.insetBy(dx: 0, dy: -2).contains(point) else { return }
         let active = model.primary != nil
         let expanded = model.isExpanded
-        let island = layout.islandFrame(expanded: expanded, active: active)
+        let island = layout.islandFrame(expanded: expanded, active: active, height: model.expandedHeight)
         if layout.drawsNothing(expanded: expanded, active: active) {
             // Nothing is drawn, so clicks on the menu bar's middle stay the menu bar's.
             panel.ignoresMouseEvents = true

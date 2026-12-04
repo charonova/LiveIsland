@@ -109,6 +109,13 @@ final class IslandModel: ObservableObject {
     @Published var accountsKind: AgentKind = .claude
     /// Where the pointer is dragging the progress bar, 0…1.
     @Published var scrubbing: Double?
+    /// How tall the open island's Media page wants to be, measured as it lays out; nil until then.
+    @Published var mediaPageHeight: CGFloat?
+    /// The open island's height when it's less than the full size: Media is only as tall as its
+    /// content. The other pages (and the welcome hint) take the full height.
+    var expandedHeight: CGFloat? {
+        tab == .media && !showsWelcome ? mediaPageHeight : nil
+    }
     @Published var copiedSession: String?
     /// Why adding the lines to Claude Code's status line didn't work, if it didn't.
     @Published private(set) var statusLineNote: String?

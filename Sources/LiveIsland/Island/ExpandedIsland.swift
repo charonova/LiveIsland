@@ -63,6 +63,7 @@ struct ExpandedIsland: View {
         // the tabs drop their label when it wouldn't fit there.
         let width = layout.size(expanded: true, active: true).width
         let wing = max(0, (width - layout.headerGap) / 2 - YBZ.Space.s4 - YBZ.Space.s2)
+        let header = max(layout.notch.height, YBZ.Space.s8)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ViewThatFits(in: .horizontal) {
@@ -74,11 +75,20 @@ struct ExpandedIsland: View {
                 StatusStrip().frame(width: wing, alignment: .trailing)
             }
             .padding(.horizontal, YBZ.Space.s4)
-            .frame(height: max(layout.notch.height, YBZ.Space.s8))
+            .frame(height: header)
 
             ZStack(alignment: .top) {
                 switch model.tab {
-                case .media: MediaPage().transition(page)
+                case .media:
+                    // Measured at the height it needs, so the island fits it instead of
+                    // leaving empty glass below.
+                    MediaPage()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            let total = (header + YBZ.Space.s2 + height + YBZ.Space.s4).rounded(.up)
+                            if model.mediaPageHeight != total { model.mediaPageHeight = total }
+                        }
+                        .transition(page)
                 case .agents: AgentsPage().transition(page)
                 case .activity: ActivityPage().transition(page)
                 case .accounts: AccountsPage().transition(page)
@@ -625,8 +635,11 @@ private struct VolumeRow: View {
                     CapsuleSlider(value: output.muted ? 0 : Double(output.volume), label: "Volume") { model.volume.setVolume(Float($0)) }
                         .frame(width: 120)
                 }
+                // The whole name when there's room ("MacBook Pro Speakers"); only a very long
+                // one is shortened.
                 OutputPicker(output: output)
-                    .frame(maxWidth: 120, alignment: .leading)
+                    .frame(maxWidth: 220, alignment: .leading)
+                    .layoutPriority(1)
             }
         }
     }

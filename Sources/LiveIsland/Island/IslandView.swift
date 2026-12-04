@@ -13,7 +13,7 @@ struct IslandView: View {
     var body: some View {
         let moving = model.isMovingIsland
         let primary = moving ? nil : model.primary
-        let size = layout.size(expanded: model.isExpanded, active: primary != nil)
+        let size = layout.size(expanded: model.isExpanded, active: primary != nil, height: model.expandedHeight)
         let shape = IslandShape(bottomRadius: model.isExpanded ? 32 : (primary != nil ? 14 : 10),
                                 topRadius: model.isExpanded ? 12 : 6, floating: layout.isFloating)
         ZStack(alignment: layout.opensDown ? .top : .bottom) {
@@ -52,11 +52,13 @@ struct IslandView: View {
             // Floating, it needs a little shadow even closed, or it's lost on a dark desktop.
             .shadow(color: .black.opacity(model.isExpanded ? 0.5 : (layout.isFloating ? 0.35 : 0)),
                     radius: model.isExpanded ? 22 : 8, y: model.isExpanded ? 12 : 3)
-            .offset(x: layout.horizontalOffset(expanded: model.isExpanded, active: primary != nil))
+            .offset(x: layout.horizontalOffset(expanded: model.isExpanded, active: primary != nil, height: model.expandedHeight))
         }
         .frame(width: IslandLayout.canvas.width, height: IslandLayout.canvas.height,
                alignment: layout.opensDown ? .top : .bottom)
         .animation(Motion.animation(islandSpring, reduced: reduceMotion), value: model.isExpanded)
+        // Switching to a shorter or taller page reshapes the island the same way it opens.
+        .animation(Motion.animation(islandSpring, reduced: reduceMotion), value: model.expandedHeight)
         .animation(Motion.animation(islandSpring, reduced: reduceMotion), value: primary.map(CompactIsland.identity(of:)))
         .environment(\.colorScheme, .dark)
         // While the screen is shared (or always, if asked), views marked `privacySensitive` blur.
