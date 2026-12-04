@@ -38,8 +38,9 @@ public struct LyricsColor: Codable, Equatable, Hashable, Sendable {
 /// How Sing With Me's card looks: every choice in one value, saved as one setting. Anything
 /// missing or unreadable in a saved value takes its default, and every number is kept in range.
 public struct LyricsAppearance: Codable, Equatable, Sendable {
+    /// The order is the order they're offered in: the cover first, the default.
     public enum Background: String, Codable, CaseIterable, Identifiable, Sendable {
-        /// The cover's colour, deepened.
+        /// The cover's colour, deepened, as a faint tint on neutral dark glass.
         case artwork
         case dark
         case light
@@ -103,25 +104,32 @@ public struct LyricsAppearance: Codable, Equatable, Sendable {
         public var title: String { self == .regular ? "Frosted" : "Clear" }
     }
 
+    // The defaults are the YBZ Design System's monochrome: frosted dark glass that only takes a
+    // faint tint from the cover, a white line being sung, the others at YBZ's muted grey, no shadows. Every one of them
+    // is the person's to change.
+
     public var glass: GlassStyle = .regular
     /// How strongly the glass is tinted with the background colour, 0 to 1.
     public var tint: Double = 0.4
     /// Where the tint comes from.
     public var background: Background = .artwork
-    public var customColor: LyricsColor = LyricsColor(red: 0.2, green: 0.1, blue: 0.35)
+    /// A neutral graphite (YBZ's `border-input` grey) until the person picks a colour.
+    public var customColor: LyricsColor = LyricsColor(red: 0x2A / 255, green: 0x2A / 255, blue: 0x2A / 255)
     /// Times the size that fits the card.
     public var textScale: Double = 1
     public var weight: Weight = .bold
     /// The line being sung; nil picks white or black to suit the background.
     public var currentColor: LyricsColor?
     /// How much the other lines fade, 0 (as bright as the current one) to 1 (nearly gone).
-    public var dimming: Double = 0.73
+    /// The default leaves the other lines at 54 %: white at that strength reads as YBZ's
+    /// muted grey (#8a8a8a) on the dark glass.
+    public var dimming: Double = 0.54
     public var highlight: Highlight = .fill
     public var alignment: LyricsAlignment = .center
     public var lines: LyricsLineCount = .three
     public var cornerRadius: Double = 16
-    /// A soft shadow under the words. The glass has its own depth.
-    public var shadow = true
+    /// A soft shadow under the words. Off by default: the glass has its own depth.
+    public var shadow = false
     public var lineAnimation: LineAnimation = .slideUp
     public var position: LyricsPosition = .underNotch
 

@@ -407,10 +407,34 @@ struct LyricsAppearanceTests {
         #expect(look.highlight == .fill)
         #expect(look.position == .underNotch)
         #expect(look.lines == .three)
-        #expect(abs(look.otherLinesOpacity - 0.38) < 0.01, "other lines clearly dimmer than the one sung")
+        #expect(abs(look.otherLinesOpacity - 0x8A / 255) < 0.01, "other lines at YBZ's muted grey on the dark glass")
         #expect(look.resolvedCurrentColor == .white)
         #expect(look.glass == .regular, "frosted Liquid Glass")
         #expect(look.tint > 0 && look.tint < 1)
+    }
+
+    @Test func defaultsAreYBZMonochrome() {
+        let look = LyricsAppearance.standard
+        #expect(look.background == .artwork, "the cover's colour, kept to a faint tint on the glass")
+        #expect(LyricsAppearance.Background.allCases.first == .artwork, "the default is offered first")
+        let custom = look.customColor
+        #expect(custom.red == custom.green && custom.green == custom.blue, "the custom colour starts grey")
+        #expect(look.currentColor == nil)
+        #expect(!look.shadow, "the glass gives the depth")
+        #expect(look.cornerRadius <= 16, "no rounder than a YBZ card")
+        #expect(!look.hasLightBackground)
+    }
+
+    @Test func savedLooksKeepTheirColours() {
+        // A look saved with the old defaults (the cover's tint, a purple custom colour, a
+        // shadow) reads back exactly as it was saved.
+        let saved = Data(#"{"glass":"regular","tint":0.4,"background":"artwork","customColor":{"red":0.2,"green":0.1,"blue":0.35,"alpha":1},"dimming":0.73,"shadow":true}"#.utf8)
+        let look = LyricsAppearance.decode(saved)
+        #expect(look.background == .artwork)
+        #expect(look.customColor == LyricsColor(red: 0.2, green: 0.1, blue: 0.35))
+        #expect(look.dimming == 0.73)
+        #expect(look.shadow)
+        #expect(LyricsAppearance.decode(look.encoded()) == look)
     }
 
     @Test func savesAndReadsBack() throws {

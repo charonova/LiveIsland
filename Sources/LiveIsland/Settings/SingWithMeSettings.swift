@@ -10,14 +10,15 @@ struct SingWithMeSettings: View {
 
     var body: some View {
         Section {
-            ToggleRow(symbol: "music.mic", tint: .purple, title: "Sing With Me",
+            ToggleRow(symbol: "music.mic", tint: YBZ.Palette.textMuted, title: "Sing With Me",
                       detail: "The lyrics of the song playing, in time with it, in a small card under the notch", isOn: $sing.isEnabled)
             Text("Lyrics come from LRCLIB (lrclib.net), a free lyrics database. To find them, LiveIsland sends it the song's title, artist, album and length, and nothing else, only while a song plays and you're looking at the Media tab or the lyrics. Each song is asked for once and kept on this Mac.")
-                .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button(sing.isOpen ? "Close Lyrics" : "Open Lyrics") { model.toggleLyrics() }
+                    .buttonStyle(.ybzGhost)
                 Spacer()
-                Text("Or liveisland://lyrics").font(.system(size: 11)).foregroundStyle(.secondary).textSelection(.enabled)
+                Text("Or liveisland://lyrics").ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).textSelection(.enabled)
             }
         } header: {
             Text("Sing With Me")
@@ -35,7 +36,8 @@ struct SingWithMeSettings: View {
             if let screen { size(on: screen) }
             timing
             Section {
-                Button("Reset to Default Look") { withAnimation { sing.resetLook() } }
+                Button("Reset to Default Look") { withAnimation(YBZ.Timing.layout) { sing.resetLook() } }
+                    .buttonStyle(.ybzGhost)
                     .disabled(sing.appearance == .standard)
             }
         }
@@ -65,7 +67,7 @@ struct SingWithMeSettings: View {
             Text(LiquidGlass.isAvailable
                  ? "Liquid Glass: frosted blurs what's behind the card, clear keeps it sharp. Clear glass with no tint leaves the words floating, with a soft shadow so they stay readable."
                  : "Frosted blurs what's behind the card, clear blurs it less. Liquid Glass comes with macOS 26.")
-                .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -102,7 +104,7 @@ struct SingWithMeSettings: View {
             }
             .pickerStyle(.segmented)
             Text("A small card shows fewer lines when more wouldn't be readable.")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted)
         }
     }
 
@@ -121,7 +123,7 @@ struct SingWithMeSettings: View {
             }
             .pickerStyle(.segmented)
             Text("With Reduce Motion on (System Settings › Accessibility › Display), lines only fade.")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted)
         }
     }
 
@@ -130,7 +132,7 @@ struct SingWithMeSettings: View {
             slider("Words", value: Binding(get: { sing.offset }, set: { sing.offset = LyricsOffset.stepped($0, by: 0) }),
                    in: LyricsOffset.range, step: LyricsOffset.step, label: LyricsOffset.label(sing.offset))
             Text("If the words run ahead of the song or behind it, move them by a tenth of a second at a time.")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted)
         }
     }
 
@@ -146,9 +148,10 @@ struct SingWithMeSettings: View {
         }
         func field(_ title: String, value: CGFloat, least: CGFloat, whole: CGFloat, set: @escaping (CGFloat) -> Void) -> some View {
             LabeledContent(title) {
-                HStack(spacing: 6) {
+                HStack(spacing: YBZ.Space.s2) {
                     Slider(value: Binding(get: { Double(value) }, set: { set(CGFloat($0.rounded())) }),
                            in: Double(least)...Double(max(whole, least + 1)))
+                        .tint(YBZ.Palette.actionBackground)
                         .frame(width: 160)
                     TextField(title, value: Binding(
                         get: { sing.sizeInPercent ? Double((value / whole * 100).rounded()) : Double(value.rounded()) },
@@ -156,7 +159,8 @@ struct SingWithMeSettings: View {
                         .labelsHidden()
                         .multilineTextAlignment(.trailing)
                         .frame(width: 70)
-                    Text(sing.sizeInPercent ? "%" : "pt").foregroundStyle(.secondary).frame(width: 20, alignment: .leading)
+                    Text(sing.sizeInPercent ? "%" : "pt").ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted)
+                        .frame(width: 20, alignment: .leading)
                 }
             }
         }
@@ -186,12 +190,13 @@ struct SingWithMeSettings: View {
             }
             HStack {
                 Text("Drag any edge or corner of the card to resize it, and drag the card to move it. Sizes are kept for each display.")
-                    .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Reset Size") {
                     sing.resetSize(for: screen.id)
                     sing.appearance.position = .underNotch
                 }
+                .buttonStyle(.ybzGhost)
                 .disabled(placement == .standard && sing.appearance.position == .underNotch)
             }
         } header: {
@@ -205,8 +210,9 @@ struct SingWithMeSettings: View {
                         label: String) -> some View {
         LabeledContent(title) {
             HStack {
-                Slider(value: value, in: range, step: step).frame(width: 180)
-                Text(label).monospacedDigit().frame(width: 80, alignment: .trailing).foregroundStyle(.secondary)
+                Slider(value: value, in: range, step: step).tint(YBZ.Palette.actionBackground).frame(width: 180)
+                Text(label).ybzText(.caption, numbers: true).frame(width: 80, alignment: .trailing)
+                    .foregroundStyle(YBZ.Palette.textMuted)
             }
         }
     }
@@ -218,8 +224,9 @@ struct SingWithMeSettings: View {
     }
 }
 
-/// The card as it will look, over a colourful stand-in for the desktop so blur and opacity
-/// show. Its size is the real one, scaled down if it wouldn't fit here.
+/// The card as it will look, over a stand-in for the desktop (YBZ greys with black and white
+/// stripes) so the glass's blur and tint show. The card keeps its own look, whatever the
+/// system's appearance. Its size is the real one, scaled down if it wouldn't fit here.
 private struct LyricsPreview: View {
     let look: LyricsAppearance
     let size: CGSize
@@ -238,12 +245,14 @@ private struct LyricsPreview: View {
         let lines = Self.sample.lines
         let range = LyricsLineCount.window(count: layout.lines ?? 5, around: 1, total: lines.count)
         ZStack {
-            LinearGradient(colors: [Color(red: 0.95, green: 0.45, blue: 0.3), Color(red: 0.35, green: 0.3, blue: 0.85),
-                                    Color(red: 0.1, green: 0.6, blue: 0.7)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            HStack(spacing: 18) {
+            // Fixed greys, not roles: the stand-in desktop doesn't follow the appearance.
+            LinearGradient(colors: [Color(hex: 0x1D1D1F), Color(hex: 0x6E6E6E), Color(hex: 0xC7C7C7)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            HStack(spacing: YBZ.Space.s4) {
                 ForEach(0..<6) { index in
-                    RoundedRectangle(cornerRadius: 6).fill(.white.opacity(index.isMultiple(of: 2) ? 0.55 : 0.2))
-                        .frame(width: 26, height: 90).rotationEffect(.degrees(18))
+                    RoundedRectangle(cornerRadius: YBZ.Radius.chip, style: .continuous)
+                        .fill(index.isMultiple(of: 2) ? Color.white : Color.black)
+                        .frame(width: 24, height: 88).rotationEffect(.degrees(18))
                 }
             }
             ZStack {
@@ -259,14 +268,16 @@ private struct LyricsPreview: View {
                 }
                 .foregroundStyle(Color(look.resolvedCurrentColor))
                 .padding(.vertical, LyricsTypography.padding(panel: shown))
-                .padding(.horizontal, max(10, CGFloat(look.cornerRadius) * 0.5))
+                .padding(.horizontal, max(YBZ.Space.s3, CGFloat(look.cornerRadius) * 0.5))
                 .clipShape(RoundedRectangle(cornerRadius: look.cornerRadius, style: .continuous))
             }
             .frame(width: shown.width, height: shown.height)
             .environment(\.colorScheme, look.hasLightBackground ? .light : .dark)
         }
         .frame(height: max(shown.height + 40, 120))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: YBZ.Radius.control, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: YBZ.Radius.control, style: .continuous)
+            .strokeBorder(YBZ.Glass.hairline, lineWidth: YBZ.Size.hairline))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Preview of the lyrics card")
     }

@@ -52,6 +52,7 @@ extension LyricsAlignment {
 struct LyricsView: View {
     @ObservedObject var sing: SingWithMe
     @ObservedObject var window: LyricsWindowState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Not observed: the view reads artwork from it, and redraws when `sing` or `window` change.
     let model: IslandModel
     let actions: LyricsActions
@@ -78,10 +79,11 @@ struct LyricsView: View {
             .overlay(alignment: .bottomTrailing) {
                 if big, sing.lyrics != nil {
                     Text("Lyrics provided by LRCLIB")
-                        .font(.system(size: 10, weight: .medium))
+                        .ybzText(.caption)
+                        // The card's own colour, faded: the card may be light or dark.
                         .foregroundStyle(Color(look.resolvedCurrentColor).opacity(0.4))
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 10)
+                        .padding(.horizontal, YBZ.Space.s4)
+                        .padding(.bottom, YBZ.Space.s3)
                         .allowsHitTesting(false)
                 }
             }
@@ -96,7 +98,7 @@ struct LyricsView: View {
                     .padding(LyricsControls.inset)
                     .opacity(window.isHovering || window.isTuning ? 1 : 0)
                     .allowsHitTesting(window.isHovering || window.isTuning)
-                    .animation(.easeOut(duration: 0.15), value: window.isHovering || window.isTuning)
+                    .animation(YBZ.Timing.reduced(YBZ.Timing.hover, reduceMotion), value: window.isHovering || window.isTuning)
             }
         }
         // Dragging anywhere moves the card; a tap on a line still seeks.
@@ -109,8 +111,10 @@ struct LyricsView: View {
 }
 
 /// The card's background: Liquid Glass in the card's shape (frosted or clear), tinted with
-/// the chosen colour (the cover's, deepened, by default). Before macOS 26 it's the tint over
-/// the window's frosted backdrop, or over a material in Settings' preview.
+/// the chosen colour (YBZ's neutral dark by default). The cover's colour only ever tints it
+/// faintly: at most `YBZ.Glass.artworkTint`, the rest of the tint YBZ's neutral dark. Before
+/// macOS 26 it's the tint over the window's frosted backdrop, or over a material in Settings'
+/// preview.
 struct LyricsSurface: View {
     let look: LyricsAppearance
     let artwork: ArtworkLook?
@@ -119,20 +123,28 @@ struct LyricsSurface: View {
 
     var body: some View {
         Color.clear
-            .lyricsGlass(clear: look.glass == .clear, tint: color.opacity(look.tint),
+            .lyricsGlass(clear: look.glass == .clear, tint: Color(nsColor: tint).opacity(look.tint),
                          in: RoundedRectangle(cornerRadius: look.cornerRadius, style: .continuous),
                          materialFallback: materialFallback)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .allowsHitTesting(false)
     }
 
-    private var color: Color {
+    /// YBZ's dark card surface and light page, fixed: the card picks its own light or dark,
+    /// whatever the system's appearance.
+    static let neutralDark = NSColor(hex: 0x111111)
+    static let neutralLight = NSColor(hex: 0xF5F5F7)
+
+    private var tint: NSColor {
         switch look.background {
         case .artwork:
-            return Color(nsColor: ArtworkPalette.deep(artwork.map { NSColor($0.accent) } ?? ArtworkPalette.fallback))
-        case .dark: return Color(white: 0.08)
-        case .light: return Color(white: 0.96)
-        case .custom: return Color(look.customColor)
+            let cover = ArtworkPalette.deep(artwork.map { NSColor($0.accent) } ?? ArtworkPalette.fallback)
+            // The cover's share of the tint, so it never shows stronger than YBZ allows.
+            let share = min(1, YBZ.Glass.artworkTint / max(look.tint, 0.01))
+            return Self.neutralDark.blended(withFraction: share, of: cover) ?? Self.neutralDark
+        case .dark: return Self.neutralDark
+        case .light: return Self.neutralLight
+        case .custom: return NSColor(Color(look.customColor))
         }
     }
 }
@@ -159,17 +171,20 @@ struct CardIconButtons<Content: View>: View {
 
     var body: some View {
         if #available(macOS 26, *) {
-            GlassEffectContainer(spacing: 6) { HStack(spacing: 4) { content() } }
+            GlassEffectContainer(spacing: YBZ.Space.s2) { HStack(spacing: YBZ.Space.s1) { content() } }
         } else {
-            HStack(spacing: 4) { content() }
+            HStack(spacing: YBZ.Space.s1) { content() }
         }
     }
 }
 
-/// Every icon button on the card and its tuning panel: one size, one glass circle (a dark
-/// one before macOS 26), and one hover look (it grows a little and lights up), toned down
-/// to the light alone under Reduce Motion.
-/// Hover comes from an AppKit tracking area, which works in a panel that never becomes key.
+/// Every icon button on the card and its tuning panel: one size, one glass square with YBZ's
+/// 8 pt icon-button corners (a dark one before macOS 26), and one hover look, YBZ's icon
+/// button on glass: the glyph goes from tertiary grey to white and the glass lights up, in
+/// YBZ's 150 ms, with no growth or bounce.
+/// Hover comes from an AppKit tracking area, which works in a panel that never becomes key
+/// (`.ybzIcon` hovers with SwiftUI's `onHover`, and is 28 pt: the buttons stay 22 pt so they
+/// fit `LyricsControls.size`, which keeps them clear of the camera).
 struct CardIconButton: View {
     @ObservedObject var window: LyricsWindowState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -180,18 +195,19 @@ struct CardIconButton: View {
     let action: () -> Void
 
     static let size: CGFloat = 22
+    static let shape = RoundedRectangle(cornerRadius: YBZ.Radius.tab, style: .continuous)
 
     var body: some View {
         let hovered = window.hoveredButton == id
+        let lit = hovered || isOn
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(LiquidGlass.isAvailable ? Color.primary : .white)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(lit ? YBZ.Palette.iconActive : YBZ.Palette.textTertiary)
                 .frame(width: Self.size, height: Self.size)
-                .modifier(CircleGlass(lit: hovered || isOn))
-                .scaleEffect(hovered && !reduceMotion ? 1.15 : 1)
-                .animation(Motion.animation(.spring(response: 0.22, dampingFraction: 0.7), reduced: reduceMotion), value: hovered)
-                .contentShape(Circle())
+                .modifier(ButtonGlass(lit: lit))
+                .animation(YBZ.Timing.reduced(YBZ.Timing.hover, reduceMotion), value: lit)
+                .contentShape(Self.shape)
         }
         .buttonStyle(PressableStyle())
         .background(HoverTracker { inside in window.setHovered(id, inside) })
@@ -200,16 +216,20 @@ struct CardIconButton: View {
     }
 }
 
-/// A button's circle: tinted glass that brightens when lit, or a dark disc before macOS 26.
-private struct CircleGlass: ViewModifier {
+/// A button's glass: neutral glass that brightens to YBZ's active state when lit, with a
+/// hairline edge; a dark square before macOS 26.
+private struct ButtonGlass: ViewModifier {
     let lit: Bool
 
     func body(content: Content) -> some View {
+        let shape = CardIconButton.shape
         if #available(macOS 26, *) {
-            content.glassEffect(Glass.regular.tint(.white.opacity(lit ? 0.3 : 0.04)).interactive(), in: Circle())
+            content.glassEffect(Glass.regular.tint(lit ? YBZ.Glass.active : .clear).interactive(), in: shape)
+                .overlay(shape.strokeBorder(YBZ.Glass.hairline, lineWidth: YBZ.Size.hairline))
         } else {
-            content.background(Circle().fill(.black.opacity(lit ? 0.8 : 0.55)))
-                .background(Circle().fill(.white.opacity(lit ? 0.22 : 0)).padding(-2))
+            content.background(shape.fill(Color(nsColor: LyricsSurface.neutralDark).opacity(0.8)))
+                .background(shape.fill(lit ? YBZ.Glass.active : .clear))
+                .overlay(shape.strokeBorder(lit ? YBZ.Glass.inputEdge : YBZ.Glass.hairline, lineWidth: YBZ.Size.hairline))
         }
     }
 }
@@ -255,12 +275,12 @@ private struct LyricsHeader: View {
     let layout: LyricsHeaderLayout
 
     var body: some View {
-        let padding: CGFloat = 16
+        let padding = YBZ.Space.s4
         HStack(spacing: 0) {
             trackInfo
-                .frame(maxWidth: max(0, layout.leadingWidth - padding - 8), alignment: .leading)
+                .frame(maxWidth: max(0, layout.leadingWidth - padding - YBZ.Space.s2), alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: layout.gap.map { $0.upperBound - $0.lowerBound } ?? 12)
+            Spacer(minLength: layout.gap.map { $0.upperBound - $0.lowerBound } ?? YBZ.Space.s3)
             CardIconButtons {
                 CardIconButton(window: window, id: "tune", symbol: "slider.horizontal.3", isOn: window.isTuning,
                                help: "Size, look and timing", action: actions.tune)
@@ -276,19 +296,20 @@ private struct LyricsHeader: View {
 
     @ViewBuilder private var trackInfo: some View {
         if let track = sing.track {
-            HStack(spacing: 9) {
-                Artwork(image: model.artwork(for: track)?.image, size: 26, corner: 6)
+            HStack(spacing: YBZ.Space.s2) {
+                Artwork(image: model.artwork(for: track)?.image, size: 26, corner: YBZ.Radius.chip)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(track.title).font(.system(size: 12, weight: .bold)).lineLimit(1)
+                    Text(track.title).ybzText(.tab).lineLimit(1)
                     if !track.artist.isEmpty {
-                        Text(track.artist).font(.system(size: 11, weight: .medium)).opacity(0.6).lineLimit(1)
+                        // The card's colour (light or dark), at about YBZ's muted step.
+                        Text(track.artist).ybzText(.caption).opacity(0.6).lineLimit(1)
                     }
                 }
             }
             .privacySensitive()
             .allowsHitTesting(false)
         } else {
-            Label("Sing With Me", systemImage: "music.mic").font(.system(size: 12, weight: .bold)).allowsHitTesting(false)
+            Label("Sing With Me", systemImage: "music.mic").ybzText(.tab).allowsHitTesting(false)
         }
     }
 }
@@ -317,7 +338,7 @@ private struct LyricsBody: View {
         }
         .foregroundStyle(color)
         .padding(.vertical, LyricsTypography.padding(panel: size))
-        .padding(.horizontal, max(10, CGFloat(look.cornerRadius) * 0.5))
+        .padding(.horizontal, max(YBZ.Space.s3, CGFloat(look.cornerRadius) * 0.5))
     }
 }
 
@@ -349,7 +370,8 @@ private struct FocusLines: View {
 
     private var animation: Animation? {
         if look.lineAnimation == .none { return nil }
-        return Motion.animation(.spring(response: 0.42, dampingFraction: 0.88), reduced: reduceMotion)
+        // YBZ's layout step: 300 ms, eased out, no spring.
+        return Motion.animation(YBZ.Timing.layout, reduced: reduceMotion)
     }
 
     private var transition: AnyTransition {
@@ -400,7 +422,7 @@ private struct ScrollingLines: View {
         let anchor = UnitPoint(x: 0.5, y: LyricsTypography.anchor(height: size.height))
         let target = sing.currentIndex ?? 0
         if animated, look.lineAnimation != .none {
-            withAnimation(Motion.animation(.spring(response: 0.5, dampingFraction: 0.88), reduced: reduceMotion)) {
+            withAnimation(Motion.animation(YBZ.Timing.layout, reduced: reduceMotion)) {
                 proxy.scrollTo(target, anchor: anchor)
             }
         } else {
@@ -441,7 +463,7 @@ struct LyricLineView: View {
             }
             .shadow(color: .black.opacity(look.needsTextShadow ? (isCurrent ? 0.4 : 0.25) : 0), radius: isCurrent ? 4 : 3, y: 1)
             .privacySensitive()
-            .animation(Motion.animation(.easeOut(duration: 0.25), reduced: reduceMotion), value: isCurrent)
+            .animation(Motion.animation(YBZ.Timing.dialog, reduced: reduceMotion), value: isCurrent)
             .contentShape(Rectangle())
             .onTapGesture { if canSeek { seek() } }
             .help(canSeek ? "Play from here" : "")
@@ -541,17 +563,19 @@ struct SingWithMeOptIn: View {
     @ObservedObject var sing: SingWithMe
 
     var body: some View {
-        VStack(spacing: 9) {
-            Text("Sing along with the lyrics").font(.system(size: 15, weight: .bold))
+        VStack(alignment: .leading, spacing: YBZ.Space.s2) {
+            Text("Sing along with the lyrics").ybzText(.title)
             Text("Lyrics come from LRCLIB, a free lyrics database. To find them, LiveIsland sends it the song's title, artist, album and length, and nothing else. Each song is asked for once and kept on this Mac.")
-                .font(.system(size: 11))
+                .ybzText(.caption)
                 .opacity(0.75)
-                .multilineTextAlignment(.center)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                Button("Not Now") { sing.close() }.glassButton()
-                Button("Turn On") { sing.isEnabled = true }.glassButton(prominent: true)
+            HStack(spacing: YBZ.Space.s2) {
+                Button("Not Now") { sing.close() }.buttonStyle(.ybzGhost)
+                Button("Turn On") { sing.isEnabled = true }.buttonStyle(.ybzPrimary)
             }
+            .padding(.top, YBZ.Space.s1)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }

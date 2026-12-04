@@ -4,7 +4,8 @@ import SwiftUI
 
 /// Sing With Me's way in, on the Media tab: a blurred card that fades out toward its sides,
 /// with the line being sung. Tapping it opens the lyrics card. A song without words hides
-/// it; while Sing With Me is off, a small chip offers it instead.
+/// it; while Sing With Me is off, a small chip offers it instead. YBZ monochrome: white and
+/// grey on the island's black, the cover's colour only as a faint tint in the glass.
 struct SingWithMeCard: View {
     @ObservedObject var sing: SingWithMe
     let accent: Color
@@ -22,18 +23,21 @@ struct SingWithMeCard: View {
                 .layoutPriority(-1)
                 .transition(.opacity)
         } else {
+            let shape = RoundedRectangle(cornerRadius: YBZ.Radius.tab, style: .continuous)
             Button(action: open) {
-                HStack(spacing: 5) {
-                    Image(systemName: "music.mic").font(.system(size: 10, weight: .bold))
-                    Text("Sing With Me").font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                HStack(spacing: YBZ.Space.s1) {
+                    Image(systemName: "music.mic").font(.system(size: 10, weight: .semibold))
+                    Text("Sing With Me").ybzText(.caption).lineLimit(1)
                 }
-                .foregroundStyle(.white.opacity(0.7))
-                .padding(.horizontal, 9)
+                .foregroundStyle(YBZ.Palette.textSecondary)
+                .padding(.horizontal, YBZ.Space.s2)
                 .frame(height: 24)
-                .background(Capsule().fill(.white.opacity(0.08)))
-                .contentShape(Capsule())
+                .background(YBZ.Glass.hover, in: shape)
+                .overlay(shape.strokeBorder(YBZ.Glass.inputEdge, lineWidth: YBZ.Size.hairline))
+                .contentShape(shape)
             }
             .buttonStyle(PressableStyle())
+            .environment(\.colorScheme, .dark)
             .help("See the lyrics of the song playing")
             .accessibilityLabel("Sing With Me")
             .accessibilityHint("Shows the lyrics of the song playing, after asking")
@@ -44,6 +48,7 @@ struct SingWithMeCard: View {
 /// The card itself: the icon and the line being sung, on glass that fades out at both ends.
 private struct CardFace: View {
     @ObservedObject var sing: SingWithMe
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let accent: Color
     let open: () -> Void
 
@@ -53,15 +58,15 @@ private struct CardFace: View {
                                           .init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
                                   startPoint: .leading, endPoint: .trailing)
         Button(action: open) {
-            HStack(spacing: 7) {
+            HStack(spacing: YBZ.Space.s2) {
                 Image(systemName: sing.isOpen ? "quote.bubble.fill" : "quote.bubble")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(accent)
-                    .frame(width: 22, height: 22)
-                    .background(Circle().fill(.white.opacity(0.12)))
-                Text(text)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(sing.isOpen ? YBZ.Palette.iconActive : YBZ.Palette.textTertiary)
+                    .frame(width: 22, height: 22)
+                    .background(YBZ.Glass.active, in: RoundedRectangle(cornerRadius: YBZ.Radius.tab, style: .continuous))
+                Text(text)
+                    .ybzText(.caption)
+                    .foregroundStyle(YBZ.Palette.textPrimary)
                     .lineLimit(1)
                     .privacySensitive()
                     .id(text)
@@ -71,14 +76,16 @@ private struct CardFace: View {
                                          startPoint: .leading, endPoint: .trailing))
                 Spacer(minLength: 0)
             }
-            .padding(.leading, 10)
-            .padding(.trailing, 14)
+            .padding(.leading, YBZ.Space.s3)
+            .padding(.trailing, YBZ.Space.s4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                // Blurred glass that gives way to nothing at both ends.
+                // Blurred glass that gives way to nothing at both ends; the cover's colour
+                // tints it no more than YBZ allows.
                 ZStack {
                     Rectangle().fill(.ultraThinMaterial)
-                    LinearGradient(colors: [accent.opacity(0.22), .white.opacity(0.06), accent.opacity(0.22)],
+                    LinearGradient(colors: [accent.opacity(YBZ.Glass.artworkTint), YBZ.Glass.hover,
+                                            accent.opacity(YBZ.Glass.artworkTint)],
                                    startPoint: .leading, endPoint: .trailing)
                 }
                 .mask(fade)
@@ -86,7 +93,7 @@ private struct CardFace: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .animation(.easeInOut(duration: 0.3), value: text)
+        .animation(YBZ.Timing.reduced(YBZ.Timing.layout, reduceMotion), value: text)
         .help(sing.isOpen ? "Close Sing With Me" : "Sing With Me: show the lyrics")
         .accessibilityLabel(sing.isOpen ? "Close Sing With Me" : "Sing With Me")
         .accessibilityValue(text)

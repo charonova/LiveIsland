@@ -301,8 +301,10 @@ final class LyricsWindowController {
         applyLook()
         panel.alphaValue = 0
         panel.orderFrontRegardless()
+        // YBZ's dialog fade (250 ms, eased out); a shorter fade alone under Reduce Motion.
         NSAnimationContext.runAnimationGroup { context in
             context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.12 : 0.25
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 1
         }
         watchWhileOpen()
@@ -315,7 +317,8 @@ final class LyricsWindowController {
         stopWatching()
         guard let panel else { return }
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.18
+            context.duration = 0.2   // YBZ's 200 ms step
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             MainActor.assumeIsolated {
@@ -385,8 +388,8 @@ final class LyricsWindowController {
             panel.setFrame(frame, display: true)
         } else {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.28
-                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                context.duration = 0.3   // YBZ's layout step: 300 ms, eased out, no bounce
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 panel.animator().setFrame(frame, display: true)
             }
         }

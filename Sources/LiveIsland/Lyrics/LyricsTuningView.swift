@@ -18,9 +18,9 @@ struct LyricsTuningView: View {
 
     var body: some View {
         let look = sing.appearance
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: YBZ.Space.s2) {
             HStack {
-                Text("Sing With Me").font(.system(size: 13, weight: .bold))
+                Text("Sing With Me").ybzText(.title).foregroundStyle(YBZ.Palette.textPrimary)
                 Spacer()
                 CardIconButton(window: window, id: "tuning-close", symbol: "xmark", help: "Close", action: actions.close)
             }
@@ -46,48 +46,55 @@ struct LyricsTuningView: View {
             let preset = window.screen.map { sing.placement(for: $0.id).preset } ?? .small
             chips("Size", LyricsPreset.allCases.filter { $0 != .custom }, selected: preset,
                   title: { $0 == .band ? "Wide" : $0 == .fullScreen ? "Full" : $0.title }) { actions.choose($0) }
-            Button(action: actions.settings) {
-                Text("More in Settings…").font(.system(size: 11, weight: .semibold)).opacity(0.7)
-            }
-            .buttonStyle(PressableStyle())
+            Button("More in Settings…", action: actions.settings)
+                .buttonStyle(.ybzGhost)
         }
-        .padding(14)
+        // A 12 pt inset rather than a card's 24: the panel's height is fixed, and every row
+        // has to fit in it.
+        .padding(YBZ.Space.s3)
         .frame(width: LyricsTuning.size.width, height: LyricsTuning.size.height, alignment: .top)
-        .foregroundStyle(.white)
+        .foregroundStyle(YBZ.Palette.textPrimary)
         .modifier(PanelGlass())
         .environment(\.colorScheme, .dark)
     }
 
     private func slider(_ title: String, _ fraction: Double, _ label: String, set: @escaping (Double) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: YBZ.Space.half) {
             HStack {
-                Text(title)
+                Text(title).ybzText(.caption).foregroundStyle(YBZ.Palette.textSecondary)
                 Spacer()
-                Text(label).monospacedDigit().opacity(0.6)
+                Text(label).ybzText(.caption, numbers: true).foregroundStyle(YBZ.Palette.textMuted)
             }
-            .font(.system(size: 11, weight: .medium))
-            CapsuleSlider(value: fraction, label: title, onChange: set)
+            CapsuleSlider(value: fraction, tint: YBZ.Palette.actionBackground, label: title, onChange: set)
         }
         .accessibilityElement(children: .contain)
     }
 
     private func chips<Option: Hashable>(_ title: String, _ options: [Option], selected: Option, title name: @escaping (Option) -> String,
                                          pick: @escaping (Option) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 11, weight: .medium))
-            HStack(spacing: 4) {
+        let shape = RoundedRectangle(cornerRadius: YBZ.Radius.tab, style: .continuous)
+        return VStack(alignment: .leading, spacing: YBZ.Space.s1) {
+            Text(title).ybzText(.caption).foregroundStyle(YBZ.Palette.textSecondary)
+            HStack(spacing: YBZ.Space.s1) {
                 ForEach(options, id: \.self) { option in
+                    let isSelected = option == selected
+                    // YBZ's segmented tabs: the chosen one on the active fill in white, the
+                    // others outlined, in muted grey.
                     Button { pick(option) } label: {
                         Text(name(option))
-                            .font(.system(size: 10, weight: .semibold))
+                            .ybzText(isSelected ? .tab : .caption)
+                            .foregroundStyle(isSelected ? YBZ.Palette.textPrimary : YBZ.Palette.textMuted)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 22)
-                            .background(Capsule().fill(.white.opacity(option == selected ? 0.28 : 0.08)))
-                            .contentShape(Capsule())
+                            .frame(height: 20)
+                            .background(isSelected ? YBZ.Glass.active : .clear, in: shape)
+                            .overlay(shape.strokeBorder(isSelected ? YBZ.Glass.inputEdge : YBZ.Glass.hairline,
+                                                        lineWidth: YBZ.Size.hairline))
+                            .contentShape(shape)
                     }
                     .buttonStyle(PressableStyle())
-                    .accessibilityAddTraits(option == selected ? .isSelected : [])
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
         }
@@ -110,14 +117,17 @@ struct LyricsTuningView: View {
     }
 }
 
-/// The tuning panel's background: frosted Liquid Glass, or a thick material before macOS 26.
+/// The tuning panel's background: frosted Liquid Glass tinted neutral dark, or a thick
+/// material before macOS 26, as a YBZ card: 16 pt corners and a hairline edge.
 private struct PanelGlass: ViewModifier {
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: YBZ.Radius.card, style: .continuous)
         if #available(macOS 26, *) {
-            content.glassEffect(Glass.regular.tint(.black.opacity(0.35)), in: shape)
+            content.glassEffect(Glass.regular.tint(Color(nsColor: LyricsSurface.neutralDark).opacity(0.4)), in: shape)
+                .overlay(shape.strokeBorder(YBZ.Glass.hairline, lineWidth: YBZ.Size.hairline))
         } else {
             content.background(.ultraThickMaterial, in: shape)
+                .overlay(shape.strokeBorder(YBZ.Glass.hairline, lineWidth: YBZ.Size.hairline))
         }
     }
 }
