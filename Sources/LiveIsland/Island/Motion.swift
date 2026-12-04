@@ -20,6 +20,21 @@ enum Motion {
         self.animation(animation, reduced: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
+    /// The island opening, closing and reshaping: a soft spring with only a hint of bounce,
+    /// long enough to read as one smooth morph. (The island's own morph is YBZ's named motion
+    /// exception, like FlipClock's flip.)
+    static let island = Animation.spring(duration: 0.5, bounce: 0.12)
+
+    /// The open island's content: it settles in from the top just after the shape starts to
+    /// grow, and fades out quickly on the way back so the shrinking shape never squeezes it.
+    static func islandContent(reduced: Bool) -> AnyTransition {
+        if reduced { return .opacity }
+        return .asymmetric(
+            insertion: AnyTransition.opacity.combined(with: .scale(scale: 0.96, anchor: .top))
+                .animation(.spring(duration: 0.45, bounce: 0.08).delay(0.06)),
+            removal: AnyTransition.opacity.animation(.easeOut(duration: 0.14)))
+    }
+
     /// One view giving way to another: a blur-and-fade, or only the fade.
     static func swap(reduced: Bool) -> AnyTransition {
         reduced ? .opacity : AnyTransition(.blurReplace).combined(with: .opacity)
@@ -39,6 +54,29 @@ struct PulsingSymbol: ViewModifier {
 
 extension View {
     func pulsing() -> some View { modifier(PulsingSymbol()) }
+
+    /// The now-playing cover, matched between the closed island and the open Media page so it
+    /// grows from one into the other. Without the island's namespace (a preview), nothing.
+    @ViewBuilder func islandCover(_ namespace: Namespace.ID?) -> some View {
+        if let namespace {
+            matchedGeometryEffect(id: "nowPlayingCover", in: namespace)
+        } else {
+            self
+        }
+    }
+}
+
+/// The island's morph namespace, handed down to the views that share the cover.
+/// (An `EnvironmentKey`: `@Entry` is a macro, and its plugin ships only with Xcode.)
+private struct IslandMorphKey: EnvironmentKey {
+    static let defaultValue: Namespace.ID? = nil
+}
+
+extension EnvironmentValues {
+    var islandMorph: Namespace.ID? {
+        get { self[IslandMorphKey.self] }
+        set { self[IslandMorphKey.self] = newValue }
+    }
 }
 
 /// The closed island as VoiceOver reads it: one element saying what both wings show

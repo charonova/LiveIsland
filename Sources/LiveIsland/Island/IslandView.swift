@@ -1,13 +1,15 @@
 import LiveIslandCore
 import SwiftUI
 
-private let islandSpring = Animation.spring(response: 0.42, dampingFraction: 0.8)
+private let islandSpring = Motion.island
 
 /// The island: a black shape growing out of the notch, with compact wings beside it or the
 /// full panel below it. Dragged away from the notch, it floats and opens toward the side with room.
 struct IslandView: View {
     @EnvironmentObject private var model: IslandModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Shared by the closed island's cover and the Media page's, so one grows into the other.
+    @Namespace private var morph
     let layout: IslandLayout
 
     var body: some View {
@@ -29,7 +31,7 @@ struct IslandView: View {
                             .transition(.opacity)
                     } else if model.isExpanded {
                         ExpandedIsland(layout: layout)
-                            .transition(Motion.swap(reduced: reduceMotion))
+                            .transition(Motion.islandContent(reduced: reduceMotion))
                     } else if let primary {
                         CompactIsland(activity: primary, layout: layout)
                             .id(CompactIsland.identity(of: primary))
@@ -37,6 +39,7 @@ struct IslandView: View {
                     }
                 }
                 .frame(width: size.width, height: size.height, alignment: .top)
+                .environment(\.islandMorph, reduceMotion ? nil : morph)
             }
             .frame(width: size.width, height: size.height)
             .clipShape(shape)
@@ -106,6 +109,7 @@ struct IslandShape: Shape {
 struct CompactIsland: View {
     @EnvironmentObject private var model: IslandModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandMorph) private var morph
     let activity: IslandActivity
     let layout: IslandLayout
 
@@ -311,6 +315,7 @@ struct CompactIsland: View {
         case .nowPlaying:
             Artwork(image: model.artwork(for: model.compactPlayer)?.image, size: layout.notch.height - 10,
                     corner: YBZ.Radius.chip)
+                .islandCover(morph)
                 .privacySensitive()
         }
     }

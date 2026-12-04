@@ -360,6 +360,7 @@ private struct MediaPage: View {
 private struct CoverArt: View {
     @EnvironmentObject private var model: IslandModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandMorph) private var morph
     let track: NowPlaying
 
     static let size: CGFloat = 120
@@ -368,6 +369,8 @@ private struct CoverArt: View {
         Button { model.openPlayerApp() } label: {
             ZStack(alignment: .bottomTrailing) {
                 Artwork(image: model.artwork(for: track)?.image, size: Self.size, corner: YBZ.Radius.card)
+                    // Grows out of the closed island's cover as the island opens.
+                    .islandCover(morph)
                     .overlay(RoundedRectangle(cornerRadius: YBZ.Radius.card, style: .continuous)
                         .strokeBorder(YBZ.Glass.hairline, lineWidth: YBZ.Size.hairline))
                     // Paused, the cover sinks back a little; under Reduce Motion it stays put.
