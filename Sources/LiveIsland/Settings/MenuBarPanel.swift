@@ -24,11 +24,12 @@ enum MenuBarIcon {
 
 /// The panel under the menu bar icon: what's playing, quick switches, a timer, settings.
 /// Its size never changes: a menu bar window that shrinks leaves a gap under the menu bar.
+/// It follows the system appearance (YBZ dark or light) on macOS's own glass.
 struct MenuBarPanel: View {
     @EnvironmentObject private var model: IslandModel
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: YBZ.Space.s3) {
             header
             MiniPlayer()
             AccountStrip()
@@ -36,20 +37,24 @@ struct MenuBarPanel: View {
             TimerRow()
             footer
         }
-        .padding(14)
+        .padding(YBZ.Space.s4)
         .frame(width: 330, height: 480, alignment: .top)
+        .tint(YBZ.Palette.actionBackground)
+        .foregroundStyle(YBZ.Palette.textPrimary)
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 36, height: 36)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("LiveIsland").font(.system(size: 14, weight: .bold))
-                Text(status).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+        HStack(spacing: YBZ.Space.s3) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: YBZ.Space.s8 + YBZ.Space.s1, height: YBZ.Space.s8 + YBZ.Space.s1)
+            VStack(alignment: .leading, spacing: YBZ.Space.half) {
+                Text("LiveIsland").ybzText(.title).foregroundStyle(YBZ.Palette.textPrimary)
+                Text(status).ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).lineLimit(1)
             }
             Spacer(minLength: 0)
             Button { model.openSettings() } label: {
-                Image(systemName: "gearshape.fill").font(.system(size: 13, weight: .semibold)).frame(width: 30, height: 30)
+                Image(systemName: "gearshape").font(.system(size: YBZ.Size.iconButton, weight: .medium))
+                    .foregroundStyle(YBZ.Palette.textSecondary)
+                    .frame(width: YBZ.Space.s8, height: YBZ.Space.s8)
             }
             .buttonStyle(.plain)
             .liquidGlass(in: Circle(), interactive: true)
@@ -69,18 +74,17 @@ struct MenuBarPanel: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: YBZ.Space.s2) {
             Button { model.expand() } label: {
-                Label("Open Island", systemImage: "capsule.portrait.fill").frame(maxWidth: .infinity)
+                Label("Open Island", systemImage: "capsule.portrait").frame(maxWidth: .infinity)
             }
-            .glassButton(prominent: true)
+            .buttonStyle(.ybzPrimary)
             Button { NSApp.terminate(nil) } label: {
                 Label("Quit", systemImage: "power")
             }
-            .glassButton()
+            .buttonStyle(.ybzGhost)
             .keyboardShortcut("q")
         }
-        .controlSize(.large)
     }
 }
 
@@ -88,87 +92,89 @@ private struct MiniPlayer: View {
     @EnvironmentObject private var model: IslandModel
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: YBZ.Space.s3) {
             if let track = model.nowPlaying {
-                Artwork(image: model.artwork(for: track)?.image, size: 44, corner: 10)
+                Artwork(image: model.artwork(for: track)?.image, size: YBZ.Space.s10, corner: YBZ.Radius.control)
                     .accessibilityHidden(true)
                     .overlay(alignment: .bottomTrailing) {
                         if let icon = AppInfo.icon(track.bundleIdentifier) {
-                            Image(nsImage: icon).resizable().frame(width: 16, height: 16).offset(x: 4, y: 4)
+                            Image(nsImage: icon).resizable().frame(width: YBZ.Space.s4, height: YBZ.Space.s4)
+                                .offset(x: YBZ.Space.s1, y: YBZ.Space.s1)
                         }
                     }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(track.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                VStack(alignment: .leading, spacing: YBZ.Space.half) {
+                    Text(track.title).ybzText(.tab).foregroundStyle(YBZ.Palette.textPrimary).lineLimit(1)
                     Text(track.artist.isEmpty ? AppInfo.name(track.bundleIdentifier) ?? "" : track.artist)
-                        .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                        .ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).lineLimit(1)
                 }
-                Spacer(minLength: 4)
+                Spacer(minLength: YBZ.Space.s1)
                 Button { model.togglePlayPause() } label: {
-                    Image(systemName: track.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 15, weight: .bold))
-                        .frame(width: 30, height: 30).contentTransition(.symbolEffect(.replace))
+                    Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
+                        .frame(width: YBZ.Space.s8, height: YBZ.Space.s8).contentTransition(.symbolEffect(.replace))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.ybzIcon)
                 .accessibilityLabel(track.isPlaying ? "Pause" : "Play")
                 Button { model.nextTrack() } label: {
-                    Image(systemName: "forward.fill").font(.system(size: 13, weight: .bold)).frame(width: 26, height: 30)
+                    Image(systemName: "forward.fill").frame(width: YBZ.Space.s6 + YBZ.Space.s1, height: YBZ.Space.s8)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.ybzIcon)
                 .accessibilityLabel("Next track")
             } else {
-                IconBadge(symbol: "music.note", tint: .pink, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Nothing playing").font(.system(size: 13, weight: .semibold))
-                    Text("Play something in any app").font(.system(size: 11)).foregroundStyle(.secondary)
+                SettingsIcon(symbol: "music.note", size: YBZ.Space.s10)
+                VStack(alignment: .leading, spacing: YBZ.Space.half) {
+                    Text("Nothing playing").ybzText(.tab).foregroundStyle(YBZ.Palette.textPrimary)
+                    Text("Play something in any app").ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted)
                 }
                 Spacer(minLength: 0)
             }
         }
-        .padding(10)
-        .frame(height: 64)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(YBZ.Space.s3)
+        .frame(height: YBZ.Space.s12 + YBZ.Space.s4)
+        .ybzGlassCard(padding: 0)
     }
 }
 
 private struct QuickToggles: View {
     @EnvironmentObject private var model: IslandModel
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: YBZ.Space.s2), count: 3)
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 8) {
-            QuickToggle(symbol: "music.note", tint: .pink, title: "Media", isOn: $model.showMedia)
-            QuickToggle(symbol: "sparkles", tint: .orange, title: "Agents", isOn: $model.showAgents)
-            QuickToggle(symbol: "phone.fill", tint: .green, title: "Calls", isOn: $model.showCalls)
-            QuickToggle(symbol: "airpodspro", tint: .blue, title: "Devices", isOn: $model.showDevices)
-            QuickToggle(symbol: "calendar", tint: .red, title: "Calendar", isOn: $model.showCalendar)
-            QuickToggle(symbol: "cursorarrow.motionlines", tint: .indigo, title: "Hover", isOn: $model.expandOnHover)
+        LazyVGrid(columns: columns, spacing: YBZ.Space.s2) {
+            QuickToggle(symbol: "music.note", title: "Media", isOn: $model.showMedia)
+            QuickToggle(symbol: "sparkles", title: "Agents", isOn: $model.showAgents)
+            QuickToggle(symbol: "phone", title: "Calls", isOn: $model.showCalls)
+            QuickToggle(symbol: "airpodspro", title: "Devices", isOn: $model.showDevices)
+            QuickToggle(symbol: "calendar", title: "Calendar", isOn: $model.showCalendar)
+            QuickToggle(symbol: "cursorarrow.motionlines", title: "Hover", isOn: $model.expandOnHover)
         }
     }
 }
 
+/// On is YBZ's inverted action circle and a bright label; off is a grey circle and a muted one.
 private struct QuickToggle: View {
     let symbol: String
-    let tint: Color
     let title: String
     @Binding var isOn: Bool
 
     var body: some View {
         Button {
-            withAnimation(Motion.animation(.spring(response: 0.3, dampingFraction: 0.8))) { isOn.toggle() }
+            withAnimation(Motion.animation(YBZ.Timing.hover)) { isOn.toggle() }
         } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: YBZ.Space.s2) {
                 ZStack {
-                    Circle().fill(isOn ? tint : Color.primary.opacity(0.1))
-                    Image(systemName: symbol).font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(isOn ? Color.white : .secondary)
+                    Circle().fill(isOn ? YBZ.Palette.actionBackground : YBZ.Glass.active)
+                    Image(systemName: symbol).font(.system(size: YBZ.Size.iconSmall, weight: .medium))
+                        .foregroundStyle(isOn ? YBZ.Palette.actionText : YBZ.Palette.iconInactive)
                 }
-                .frame(width: 32, height: 32)
-                Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(isOn ? .primary : .secondary)
+                .frame(width: YBZ.Space.s8, height: YBZ.Space.s8)
+                Text(title).ybzText(isOn ? .tab : .caption)
+                    .foregroundStyle(isOn ? YBZ.Palette.textPrimary : YBZ.Palette.textMuted)
             }
-            .frame(maxWidth: .infinity, minHeight: 66)
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: YBZ.Space.s12 + YBZ.Space.s5)
+            .contentShape(RoundedRectangle(cornerRadius: YBZ.Radius.card, style: .continuous))
         }
-        .buttonStyle(PressableStyle())
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), tint: isOn ? tint.opacity(0.18) : nil)
+        .buttonStyle(QuickPressStyle())
+        .modifier(Card(padding: 0, highlight: isOn ? .strong : nil))
         .help(isOn ? "Hide \(title.lowercased()) in the island" : "Show \(title.lowercased()) in the island")
         // A toggle in all but looks: VoiceOver says whether it's on.
         .accessibilityLabel(title)
@@ -177,29 +183,37 @@ private struct QuickToggle: View {
     }
 }
 
+/// YBZ's press: a fade to 0.65, no scale and no bounce.
+private struct QuickPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.65 : 1)
+            .animation(Motion.animation(YBZ.Timing.hover), value: configuration.isPressed)
+    }
+}
+
 private struct TimerRow: View {
     @EnvironmentObject private var model: IslandModel
 
     var body: some View {
-        HStack(spacing: 8) {
-            IconBadge(symbol: "timer", tint: .orange, size: 26)
+        HStack(spacing: YBZ.Space.s2) {
+            SettingsIcon(symbol: "timer", isOn: model.timer != nil)
             if let timer = model.timer {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(Format.clock(timer.remaining(at: context.date))).font(.system(size: 15, weight: .bold, design: .rounded))
-                        .monospacedDigit().foregroundStyle(.orange)
+                    Text(Format.clock(timer.remaining(at: context.date))).ybzText(.title, numbers: true)
+                        .foregroundStyle(timer.isPaused ? YBZ.Palette.textMuted : YBZ.Palette.textPrimary)
                 }
                 Spacer()
-                Button(timer.isPaused ? "Resume" : "Pause") { model.toggleTimerPause() }.glassButton()
-                Button("Cancel") { model.cancelTimer() }.glassButton()
+                Button(timer.isPaused ? "Resume" : "Pause") { model.toggleTimerPause() }.buttonStyle(.ybzGhost)
+                Button("Cancel") { model.cancelTimer() }.buttonStyle(.ybzGhost)
             } else {
-                Text("Timer").font(.system(size: 12, weight: .semibold))
+                Text("Timer").ybzText(.tab).foregroundStyle(YBZ.Palette.textPrimary)
                 Spacer()
                 ForEach([1.0, 5, 10, 25], id: \.self) { minutes in
-                    Button("\(Int(minutes))m") { model.startTimer(minutes: minutes) }.glassButton()
+                    Button("\(Int(minutes))m") { model.startTimer(minutes: minutes) }.buttonStyle(.ybzGhost)
                 }
             }
         }
-        .controlSize(.small)
     }
 }
 
@@ -209,24 +223,26 @@ private struct AccountStrip: View {
     @EnvironmentObject private var model: IslandModel
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: YBZ.Space.s3) {
             if let active = model.accountsState.active ?? model.accountsState.activeCodex {
-                AccountAvatar(identity: active.identity, size: 30)
+                AccountAvatar(identity: active.identity, size: YBZ.Space.s8)
                     .overlay(alignment: .bottomTrailing) {
-                        AgentGlyph(kind: active.kind, size: 6).frame(width: 12, height: 12)
-                            .background(Circle().fill(Color(nsColor: .windowBackgroundColor))).offset(x: 3, y: 3)
+                        AgentGlyph(kind: active.kind, size: 6).frame(width: YBZ.Space.s3, height: YBZ.Space.s3)
+                            .background(Circle().fill(YBZ.Palette.surfaceChrome)).offset(x: YBZ.Space.s1, y: YBZ.Space.s1)
                     }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(active.identity.displayName).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Text(limits(active)).font(.system(size: 10)).foregroundStyle(active.isAtLimit ? Color.orange : .secondary).lineLimit(1)
+                VStack(alignment: .leading, spacing: YBZ.Space.half) {
+                    Text(active.identity.displayName).ybzText(.tab).foregroundStyle(YBZ.Palette.textPrimary).lineLimit(1)
+                    // Red only once a limit has actually run out.
+                    Text(limits(active)).ybzText(.caption, numbers: true)
+                        .foregroundStyle(active.isAtLimit ? YBZ.Palette.errorText : YBZ.Palette.textMuted).lineLimit(1)
                 }
-                Spacer(minLength: 4)
+                Spacer(minLength: YBZ.Space.s1)
                 let others = model.accounts.filter { !$0.isActive && $0.switcher != nil && !$0.needsLogin }
                 let codex = model.codexAccounts.filter { !$0.isActive && $0.switcher != nil && !$0.needsLogin }
                 if model.accountsState.switching != nil {
                     ProgressView().controlSize(.small)
                 } else if !others.isEmpty || !codex.isEmpty {
-                    Menu("Switch") {
+                    Menu {
                         if !others.isEmpty {
                             Section("Claude Code") {
                                 ForEach(others) { account in
@@ -241,24 +257,26 @@ private struct AccountStrip: View {
                                 }
                             }
                         }
+                    } label: {
+                        Text("Switch").ybzText(.buttonGhost)
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
                 } else if model.hasNoSwitcher {
                     Button("Set Up Switching") { model.openSettings(.accounts) }
-                        .controlSize(.small)
+                        .buttonStyle(.ybzGhost)
                         .help("claude-swap and ccswap switch accounts, by hand or before one runs out")
                 }
             } else {
-                IconBadge(symbol: "person.2.fill", tint: .indigo, size: 30)
-                Text("Accounts appear once Claude Code or Codex is used").font(.system(size: 11)).foregroundStyle(.secondary)
+                SettingsIcon(symbol: "person.2", size: YBZ.Space.s8)
+                Text("Accounts appear once Claude Code or Codex is used").ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted)
                     .lineLimit(2)
                 Spacer(minLength: 0)
             }
         }
-        .padding(10)
-        .frame(height: 50)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(YBZ.Space.s3)
+        .frame(height: YBZ.Space.s12 + YBZ.Space.s1)
+        .ybzGlassCard(padding: 0)
     }
 
     private func usage(_ account: Account) -> String {

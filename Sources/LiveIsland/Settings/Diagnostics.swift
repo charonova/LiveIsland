@@ -153,21 +153,24 @@ struct DiagnosticsCard: View {
     @ObservedObject var diagnostics: Diagnostics
     let claude: ClaudeSwapController
     let codex: CodexSwapController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: YBZ.Space.s3) {
             Button {
-                withAnimation(.easeInOut(duration: 0.2)) { diagnostics.isExpanded.toggle() }
+                withAnimation(YBZ.Timing.reduced(YBZ.Timing.focus, reduceMotion)) { diagnostics.isExpanded.toggle() }
                 if diagnostics.isExpanded { diagnostics.check(claude: claude, codex: codex) }
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "stethoscope").foregroundStyle(.secondary)
-                    Text("Diagnostics").font(.system(size: 12.5, weight: .semibold))
+                HStack(spacing: YBZ.Space.s2) {
+                    Image(systemName: "stethoscope").font(.system(size: YBZ.Size.iconSmall, weight: .medium))
+                        .foregroundStyle(YBZ.Palette.iconInactive)
+                    Text("Diagnostics").ybzText(.tab).foregroundStyle(YBZ.Palette.textPrimary)
                     if !diagnostics.isExpanded, warnings > 0 {
-                        Tag(text: "\(warnings) to look at", color: .orange)
+                        YBZBadge(text: "\(warnings) to look at")
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").font(.system(size: YBZ.Space.s3, weight: .semibold))
+                        .foregroundStyle(YBZ.Palette.iconInactive)
                         .rotationEffect(.degrees(diagnostics.isExpanded ? 90 : 0))
                 }
                 .contentShape(Rectangle())
@@ -176,19 +179,25 @@ struct DiagnosticsCard: View {
             .help("PATH, uv and pipx, the switchers, jq, the status line and auto loops")
             if diagnostics.isExpanded {
                 if diagnostics.rows.isEmpty {
-                    HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Checking…").font(.system(size: 11)).foregroundStyle(.secondary) }
+                    HStack(spacing: YBZ.Space.s2) {
+                        ProgressView().controlSize(.small)
+                        Text("Checking…").ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted)
+                    }
                 }
                 ForEach(diagnostics.rows) { row in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: symbol(row.state)).foregroundStyle(color(row.state)).font(.system(size: 11))
-                            .frame(width: 14)
-                        Text(row.title).font(.system(size: 11.5, weight: .medium)).frame(width: 120, alignment: .leading)
-                        Text(row.detail).font(.system(size: 11)).foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: YBZ.Space.s2) {
+                        Image(systemName: symbol(row.state)).foregroundStyle(color(row.state))
+                            .font(.system(size: YBZ.Space.s3, weight: .medium))
+                            .frame(width: YBZ.Size.iconSmall)
+                        Text(row.title).ybzText(.tab)
+                            .foregroundStyle(row.state == .warning ? YBZ.Palette.textPrimary : YBZ.Palette.textSecondary)
+                            .frame(width: 120, alignment: .leading)
+                        Text(row.detail).ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted)
                             .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                         Spacer(minLength: 0)
                     }
                 }
-                HStack(spacing: 12) {
+                HStack(spacing: YBZ.Space.s2) {
                     Button("Check Again") { diagnostics.check(claude: claude, codex: codex) }
                         .disabled(diagnostics.isChecking)
                     Button("Copy") {
@@ -199,20 +208,21 @@ struct DiagnosticsCard: View {
                     if diagnostics.isChecking { ProgressView().controlSize(.mini) }
                     Spacer()
                     if let at = diagnostics.checkedAt {
-                        Text("Checked \(at.formatted(date: .omitted, time: .shortened))").font(.system(size: 10)).foregroundStyle(.tertiary)
+                        Text("Checked \(at.formatted(date: .omitted, time: .shortened))")
+                            .ybzText(.caption, numbers: true).foregroundStyle(YBZ.Palette.textMuted)
                     }
                 }
-                .buttonStyle(.borderless)
-                .font(.system(size: 11.5))
+                .buttonStyle(.ybzGhost)
             }
         }
-        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(Card())
+        .modifier(Card(padding: YBZ.Space.s5))
     }
 
     private var warnings: Int { diagnostics.rows.filter { $0.state == .warning }.count }
 
+    /// The symbol carries the state: a warning is a triangle in the brightest grey, a pass a
+    /// check a step down, information an outline in muted grey. No green, no orange.
     private func symbol(_ state: Diagnostics.Row.State) -> String {
         switch state {
         case .good: return "checkmark.circle.fill"
@@ -223,9 +233,9 @@ struct DiagnosticsCard: View {
 
     private func color(_ state: Diagnostics.Row.State) -> Color {
         switch state {
-        case .good: return .green
-        case .warning: return .orange
-        case .info: return .secondary
+        case .good: return YBZ.Palette.textSecondary
+        case .warning: return YBZ.Palette.iconActive
+        case .info: return YBZ.Palette.iconInactive
         }
     }
 }
