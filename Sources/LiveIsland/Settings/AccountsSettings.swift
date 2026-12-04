@@ -903,7 +903,7 @@ private struct AutomaticTab<Tool: SwapTool>: View {
                             Text(info.autoDetail).ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .toggleStyle(.switch)
+                    .toggleStyle(.ybz)
                     HStack(spacing: YBZ.Space.s2) {
                         AutoDot(auto: tool.auto)
                         Text(state).ybzText(.caption, numbers: true).foregroundStyle(YBZ.Palette.textSecondary).lineLimit(2)

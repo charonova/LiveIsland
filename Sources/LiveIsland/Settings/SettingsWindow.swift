@@ -122,6 +122,7 @@ struct SettingsView: View {
             .foregroundStyle(YBZ.Palette.textPrimary)
         }
         .tint(YBZ.Palette.actionBackground)
+        .toggleStyle(.ybz)
         .frame(minWidth: 680, minHeight: 480)
     }
 }
@@ -304,7 +305,7 @@ struct ToggleRow: View {
                 }
             }
         }
-        .toggleStyle(.switch)
+        .toggleStyle(.ybz)
     }
 }
 
@@ -586,10 +587,10 @@ private struct TabOrderRow: View {
             SettingsIcon(symbol: tab.symbol, isOn: shown)
             Text(tab.label).ybzText(.body).foregroundStyle(shown ? YBZ.Palette.textPrimary : YBZ.Palette.textMuted)
             Spacer()
-            Toggle("Show \(tab.label) tab", isOn: Binding(get: { shown }, set: { value in withAnimation(Motion.animation(YBZ.Timing.layout)) { model.setTab(tab, shown: value) } }))
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .labelsHidden()
+            Toggle(isOn: Binding(get: { shown }, set: { value in withAnimation(Motion.animation(YBZ.Timing.layout)) { model.setTab(tab, shown: value) } })) { EmptyView() }
+                .toggleStyle(.ybz)
+                .fixedSize()
+                .accessibilityLabel("Show \(tab.label) tab")
                 // The last tab shown stays: the open island needs a page.
                 .disabled(shown && model.visibleTabs.count == 1)
                 .help(shown ? "Shown in the open island. Turn off to leave \(tab.label) out." : "Left out of the open island. Turn on to show \(tab.label).")
@@ -845,7 +846,7 @@ private struct AgentsSettingsPage: View {
                 }
             }
         }
-        .toggleStyle(.switch)
+        .toggleStyle(.ybz)
     }
 }
 

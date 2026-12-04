@@ -367,6 +367,61 @@ struct YBZSegmentFill: View {
     }
 }
 
+/// YBZ's toggle: there is no switch, only a two-option segmented control, On then Off, both
+/// in words. VoiceOver still meets a plain switch.
+struct YBZToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: YBZ.Space.s3) {
+            configuration.label
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                segment("On", selected: configuration.isOn) { configuration.isOn = true }
+                segment("Off", selected: !configuration.isOn) { configuration.isOn = false }
+            }
+            .padding(3)
+            .ybzInset(radius: YBZ.Radius.control, recessed: true)
+            .fixedSize()
+        }
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+        }
+    }
+
+    private func segment(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        YBZToggleSegment(title: title, selected: selected, action: action)
+    }
+}
+
+private struct YBZToggleSegment: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+    @StateObject private var hover = YBZHover()
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .ybzText(.tab)
+                .foregroundStyle(!isEnabled ? YBZ.Palette.textDisabled
+                                 : selected ? YBZ.Palette.textPrimary
+                                 : hover.isHovering ? YBZ.Palette.textSecondary : YBZ.Palette.textMuted)
+                .padding(.horizontal, YBZ.Space.s3)
+                .padding(.vertical, YBZ.Space.half)
+                .background(YBZSegmentFill(isSelected: selected))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover.isHovering = $0 }
+        .animation(YBZ.Timing.reduced(YBZ.Timing.tab, reduceMotion), value: selected)
+    }
+}
+
+extension ToggleStyle where Self == YBZToggleStyle {
+    static var ybz: YBZToggleStyle { YBZToggleStyle() }
+}
+
 // MARK: - Hex
 
 extension Color {
