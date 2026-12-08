@@ -122,6 +122,7 @@ The island's **Accounts** tab has the same switch, with each tool's **Auto** but
 - Any app that plays audio or video; Spotify and Music read directly, so a paused Spotify stays one tap away while a video plays
 - A real waveform that moves with the music (macOS 14.2+), a glow from the cover, scrubbing, ±15 s, Up Next and Recently Played
 - System volume and output device under the player
+- **Sing With Me** (off until you turn it on): the song's lyrics in time with it, in a small lyrics card under the notch, any size and look you like. The line being sung fills in white as it's sung, like Spotify; drag the card's edges to resize it, drag it anywhere, and pick its Liquid Glass (frosted or clear, tinted from the cover or any colour), words and shape in **Settings › Media**; click a line to jump there
 
 **Everything else**
 - Calls (FaceTime, Zoom, Teams, Discord, Slack…), which app uses the microphone, whether the camera is on
@@ -132,6 +133,7 @@ The island's **Accounts** tab has the same switch, with each tool's **Auto** but
 
 **Everyday**
 - Opens on hover or click and closes when you move away; clicks pass straight through everywhere else
+- On the notch, on any display you pick in **Settings › Island**, or anywhere you like: click the pin in the open island, point, and press ⌘
 - Under 1% of one core while closed: nothing animates frame by frame unless you can see it
 - Your tab order, Software Update in one click, Open at Login, a menu bar panel, and Liquid Glass on macOS 26
 - `liveisland://` links for Shortcuts, Raycast or a terminal (see [Links](#links))
@@ -140,7 +142,7 @@ The island's **Accounts** tab has the same switch, with each tool's **Auto** but
 
 ### Claude Code's limits
 
-Claude Code shares its limit percentages (the week, and 5 hours on plans that have that limit) only with its status line. In **Settings › AI Agents**, click **Add to My Status Line**. LiveIsland adds three lines to your status line script, after it reads its input, and keeps a copy of the original next to it (`*.liveisland-backup`). The lines save the percentages to `~/.claude/liveisland-limits.json`, which the island reads. To add them yourself, they're in [`scripts/claude-statusline-snippet.sh`](scripts/claude-statusline-snippet.sh). Without them, the island still counts Claude Code's tokens from its transcripts.
+Claude Code shares its limit percentages (the week, and 5 hours on plans that have that limit) only with its status line. In **Settings › AI Agents**, click **Add to My Status Line**. LiveIsland adds three lines to your status line script, after it reads its input, and keeps a copy of the original next to it (`*.liveisland-backup`). The lines save the percentages to `~/.claude/liveisland-limits.json`, which the island reads. To add them yourself, copy them from `Sources/LiveIsland/Support/ClaudeStatusLine.swift`. Without them, the island still counts Claude Code's tokens from its transcripts.
 
 ## Privacy
 
@@ -148,6 +150,7 @@ Claude Code shares its limit percentages (the week, and 5 hours on plans that ha
 - **No logins.** claude-swap keeps the Claude logins in your Keychain, and ccswap keeps the Codex logins as private files in LiveIsland's folder. LiveIsland only shows what they say, and keeps the console in memory.
 - **The waveform only listens.** It measures the sound in memory, only while music plays and the bars are on screen, and never changes, records or keeps it.
 - **Few network requests.** LiveIsland downloads Spotify's cover art and checks GitHub once a day for a new version, which you can turn off. claude-swap and ccswap ask Anthropic and OpenAI for each account's use, as they do on their own.
+- **Sing With Me is the one feature that talks to a third party.** It's off until you turn it on. Then, to find lyrics, it sends [LRCLIB](https://lrclib.net) the song's title, artist, album and length (nothing else, and no identifier of you or your Mac), only while a song plays and you're looking at the Media tab or the lyrics. Each answer is kept in `~/Library/Application Support/LiveIsland/lyrics`, so a song is asked for once.
 
 macOS asks for **Calendar**, **Bluetooth** (AirPods), **Automation** (Spotify, Music, and Terminal or iTerm2 when you jump to a session) and **System audio recording** (the waveform). Everything works without them; that feature just stays empty.
 
@@ -169,8 +172,8 @@ Measured on an M4 Pro with Claude Code and Codex running and Spotify playing: un
 
 ```bash
 git clone https://github.com/charonova/LiveIsland.git && cd LiveIsland
-./scripts/install.sh   # builds, copies to ~/Applications and launches
-./scripts/test.sh      # 105 tests
+./scripts/BUILD.sh     # builds LiveIsland and installs it in /Applications, replacing any older copy
+./scripts/TEST.sh      # runs the tests
 ```
 
 ## Links
@@ -180,6 +183,8 @@ git clone https://github.com/charonova/LiveIsland.git && cd LiveIsland
 | `liveisland://open` · `close` | Open or close the island; `open/media`, `agents`, `activity`, `accounts`, `accounts/codex` pick a page |
 | `liveisland://settings/accounts/codex/console` | Open Settings on a page: `general`, `island`, `media`, `agents`, `accounts` (then `claude` or `codex`, and `automatic` or `console`), `updates`, `about` |
 | `liveisland://timer/5` | Start a 5-minute timer |
+| `liveisland://lyrics` · `lyrics/open` · `lyrics/close` | Show or hide Sing With Me's lyrics (while it's off, it asks first) |
+| `liveisland://move` · `move/top` | Move the island: it follows the pointer until you press ⌘; or put it back on the top edge |
 | `liveisland://update` · `update/install` | Check for a new version, and install it |
 
 ## Credits

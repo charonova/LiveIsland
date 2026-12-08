@@ -1,5 +1,7 @@
 #!/bin/bash
-# Builds LiveIsland.app into ./build without needing Xcode.
+# Builds LiveIsland.app into ./build without needing Xcode, then installs it: it replaces the
+# installed copy (in /Applications, or ~/Applications if that's where it is) and opens it.
+# INSTALL=0 only builds; releases and CI never install.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -34,3 +36,19 @@ cp "$ADAPTER_SRC/LICENSE" "$APP/Contents/Resources/MediaRemoteAdapter-LICENSE.tx
 codesign --force --sign - "$APP/Contents/Resources/MediaRemoteAdapter.framework" >/dev/null
 codesign --force --options runtime --entitlements Resources/LiveIsland.entitlements --sign - "$APP" >/dev/null
 echo "Built $(pwd)/$APP"
+
+# 3. Install. The old copy stays until the new one is in place, so a failed copy loses nothing.
+[ "${INSTALL:-1}" = 1 ] && [ -z "${CI:-}" ] || exit 0
+DEST="/Applications/LiveIsland.app"
+[ ! -d "$DEST" ] && [ -d "$HOME/Applications/LiveIsland.app" ] && DEST="$HOME/Applications/LiveIsland.app"
+if pgrep -x LiveIsland >/dev/null; then
+    pkill -x LiveIsland || true   # quits cleanly: it handles SIGTERM and stops the media adapter
+    for _ in $(seq 50); do pgrep -x LiveIsland >/dev/null || break; sleep 0.1; done
+fi
+NEW="$DEST.new"
+rm -rf "$NEW"
+ditto "$APP" "$NEW"
+rm -rf "$DEST"
+mv "$NEW" "$DEST"
+open "$DEST"
+echo "Installed $DEST"

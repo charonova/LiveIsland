@@ -30,12 +30,15 @@ public struct SessionHost: Equatable, Sendable {
     /// "/dev/ttys005"; nil when the agent runs without a terminal (an editor's chat panel).
     public var tty: String?
     public var folder: String
+    /// The tmux pane, when the agent runs inside tmux: then `tty` is a tmux client's terminal.
+    public var tmux: TmuxPane?
 
-    public init(bundleIdentifier: String, processID: Int32, tty: String?, folder: String) {
+    public init(bundleIdentifier: String, processID: Int32, tty: String?, folder: String, tmux: TmuxPane? = nil) {
         self.bundleIdentifier = bundleIdentifier
         self.processID = processID
         self.tty = tty
         self.folder = folder
+        self.tmux = tmux
     }
 
     /// The open editor folder that contains `path`, deepest first: the window to bring forward.
@@ -59,9 +62,12 @@ public struct AgentSession: Identifiable, Equatable, Sendable {
     public var cwd: String?
     /// The editor or terminal it runs in, when its process is still alive.
     public var host: SessionHost?
+    /// What it's waiting on the person for, when it needs them.
+    public var request: AgentRequest?
 
     public init(id: String, kind: AgentKind, project: String, title: String? = nil, state: AgentState,
-                lastActivity: Date, workingSince: Date? = nil, tokens: Int = 0, cwd: String? = nil, host: SessionHost? = nil) {
+                lastActivity: Date, workingSince: Date? = nil, tokens: Int = 0, cwd: String? = nil, host: SessionHost? = nil,
+                request: AgentRequest? = nil) {
         self.id = id
         self.kind = kind
         self.project = project
@@ -72,6 +78,7 @@ public struct AgentSession: Identifiable, Equatable, Sendable {
         self.tokens = tokens
         self.cwd = cwd
         self.host = host
+        self.request = request
     }
 
     /// The session's id, from its file name: `<id>.jsonl` for Claude Code,
@@ -80,7 +87,8 @@ public struct AgentSession: Identifiable, Equatable, Sendable {
         let name = URL(fileURLWithPath: id).deletingPathExtension().lastPathComponent
         switch kind {
         case .claude:
-            return name.isEmpty ? nil : name
+            // It goes into a shell command, so only a real UUID may.
+            return UUID(uuidString: name) == nil ? nil : name
         case .codex:
             // A UUID is 36 characters: the end of the name.
             guard name.count > 36 else { return nil }
@@ -96,6 +104,51 @@ public struct AgentSession: Identifiable, Equatable, Sendable {
         guard let cwd else { return resume }
         // Claude Code finds sessions by project folder, so start there.
         return "cd '\(cwd.replacingOccurrences(of: "'", with: "'\\''"))' && \(resume)"
+    }
+}
+
+/// What an agent is waiting on the person for, read from the end of its transcript, so the
+/// island can say more than "Needs you".
+public struct AgentRequest: Equatable, Sendable {
+    public enum Kind: String, Equatable, Sendable {
+        /// A tool waits for the person to allow it.
+        case permission
+        /// The agent asked something and waits for the answer.
+        case question
+    }
+
+    public var kind: Kind
+    /// The tool's name ("Bash", "Edit"), when a tool is waiting.
+    public var tool: String?
+    /// One short line: the command, the file, or the question.
+    public var summary: String?
+
+    public init(kind: Kind, tool: String? = nil, summary: String? = nil) {
+        self.kind = kind
+        self.tool = tool
+        self.summary = summary.flatMap(Self.shortened)
+    }
+
+    /// "Bash: npm test", or the question on its own.
+    public var text: String {
+        switch (tool, summary) {
+        case let (tool?, summary?) where kind == .permission: return "\(tool): \(summary)"
+        case let (_, summary?): return summary
+        case let (tool?, nil): return tool
+        case (nil, nil): return kind == .question ? "Has a question" : "Needs permission"
+        }
+    }
+
+    /// The longest summary kept: about a line of the open island.
+    public static let maxLength = 120
+
+    /// The text on one line, trimmed and cut at `maxLength` with an ellipsis; nil when empty.
+    public static func shortened(_ text: String) -> String? {
+        let line = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        guard !line.isEmpty else { return nil }
+        guard line.count > maxLength else { return line }
+        return String(line.prefix(maxLength - 1)).trimmingCharacters(in: .whitespaces) + "…"
     }
 }
 
@@ -122,6 +175,8 @@ public struct RateLimitWindow: Codable, Equatable, Identifiable, Sendable {
         switch windowMinutes {
         case 10_080: return "Weekly"
         case 1_440: return "Daily"
+        // A line without `window_minutes` reads as 0: say "Limit", not "0-hour".
+        case ...0: return "Limit"
         case let minutes where minutes % 60 == 0: return "\(minutes / 60)-hour"
         default: return "\(windowMinutes)-minute"
         }
@@ -204,10 +259,19 @@ public struct ClaudeLimitNotice: Equatable, Sendable {
 public struct UsageSummary: Equatable, Sendable {
     public var windowStart: Date?
     public var windowEnd: Date?
+    /// Tokens the model newly read or wrote (`window.fresh`): cache reads are left out, or
+    /// they'd be most of the number. They're in `window.cacheRead`.
     public var windowTokens: Int
     public var windowRequests: Int
+    /// Today's fresh tokens (`today.fresh`), cache reads apart in `today.cacheRead`.
     public var todayTokens: Int
     public var todayRequests: Int
+    /// Each kind of token, for the window and today.
+    public var window = TokenCounts()
+    public var today = TokenCounts()
+    /// What the same use would cost at API list prices: an estimate.
+    public var windowCost = CostEstimate()
+    public var todayCost = CostEstimate()
 
     public init(windowStart: Date? = nil, windowEnd: Date? = nil, windowTokens: Int = 0, windowRequests: Int = 0,
                 todayTokens: Int = 0, todayRequests: Int = 0) {

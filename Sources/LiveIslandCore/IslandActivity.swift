@@ -12,8 +12,16 @@ public enum IslandActivity: Equatable, Sendable {
     /// claude-swap just moved Claude Code to another account.
     case accountSwitched(to: String)
     case agentDone(AgentKind, project: String)
+    /// A limit that stopped the account in use just reset: it can work again ("Claude is back").
+    case limitReset(AgentKind, account: String)
+    /// The account in use ran out and no other has room: when the first one comes back.
+    case limitWaiting(AgentKind, account: String, resetsAt: Date)
+    /// At this pace, the account in use runs out before its limit resets.
+    case limitForecast(AgentKind, account: String, runsOutAt: Date)
     case headphonesConnected(name: String, battery: Int?)
     case charging(percent: Int)
+    /// The Mac's battery (`device` nil) or a pair of headphones just got low.
+    case lowBattery(device: String?, percent: Int)
     case eventSoon(title: String, startsAt: Date)
     case cameraOn(app: String?)
     case microphoneOn(app: String)
@@ -28,16 +36,41 @@ public enum IslandActivity: Equatable, Sendable {
         case .agentNeedsYou: return 90
         case .accountLimit: return 88
         case .accountSwitched: return 87
+        case .lowBattery: return 86
         case .headphonesConnected: return 85
         case .charging: return 84
+        case .limitReset: return 83
         case .agentDone: return 80
+        // A meeting about to start is the more urgent of the two: it lasts minutes, the wait hours.
         case .eventSoon: return 75
+        case .limitWaiting: return 74
         case .cameraOn: return 70
         case .microphoneOn: return 65
         case .timer: return 60
+        // Beats the session that's using the account up: it's the reason to look now.
+        case .limitForecast: return 55
         case .agentWorking: return 50
         case .nowPlaying(_, let isPlaying): return isPlaying ? 40 : 10
         }
+    }
+
+    /// A few words for the middle of a pill on a display without a notch, where the camera
+    /// would be: the track, the project, the event or the app. nil when the wings say it all.
+    public var caption: String? {
+        let text: String?
+        switch self {
+        case .nowPlaying(let title, _): text = title
+        case .agentNeedsYou(_, let project), .agentDone(_, let project), .agentWorking(_, let project, _): text = project
+        case .eventSoon(let title, _): text = title
+        case .call(let app, _): text = app
+        case .headphonesConnected(let name, _): text = name
+        case .accountSwitched(let to): text = to
+        case .accountLimit(let account, _): text = account
+        case .limitReset(_, let account), .limitWaiting(_, let account, _), .limitForecast(_, let account, _): text = account
+        case .timerFinished, .timer, .charging, .lowBattery, .cameraOn, .microphoneOn: text = nil
+        }
+        let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed?.isEmpty == false ? trimmed : nil
     }
 
     public static func mostImportant(_ activities: [IslandActivity]) -> IslandActivity? {

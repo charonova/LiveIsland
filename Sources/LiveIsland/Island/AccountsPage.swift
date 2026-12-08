@@ -1,3 +1,4 @@
+import AppKit
 import LiveIslandCore
 import SwiftUI
 
@@ -6,44 +7,55 @@ import SwiftUI
 /// is set up.
 struct AccountsPage: View {
     @EnvironmentObject private var model: IslandModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let state = model.accountsState
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: YBZ.Space.s2) {
+            HStack(spacing: YBZ.Space.s2) {
                 KindPicker()
-                Spacer(minLength: 6)
+                Spacer(minLength: YBZ.Space.s2)
                 if let message = state.message {
+                    // Red only for a failure; a success says itself in grey.
                     Label(message, systemImage: state.messageIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(state.messageIsError ? Color.orange : .green)
+                        .ybzText(.caption)
+                        .foregroundStyle(state.messageIsError ? YBZ.Palette.errorText : YBZ.Palette.textSecondary)
                         .lineLimit(1)
                         .transition(.opacity)
                 }
                 Button { model.openSettings(.accounts, anchor: model.accountsKind.rawValue) } label: {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 11, weight: .semibold))
-                        .frame(width: 24, height: 24).background(Circle().fill(.white.opacity(0.08))).contentShape(Circle())
+                    Image(systemName: "slider.horizontal.3")
                 }
-                .buttonStyle(PressableStyle())
+                .buttonStyle(.ybzIcon)
                 .help("Account settings")
+                .accessibilityLabel("Account settings")
             }
             if state.accounts.isEmpty && state.codexAccounts.isEmpty {
-                VStack(spacing: 6) {
-                    Image(systemName: "person.2.fill").font(.system(size: 26)).foregroundStyle(.white.opacity(0.35))
-                    Text("No accounts yet").font(.system(size: 13, weight: .semibold))
+                VStack(spacing: YBZ.Space.s2) {
+                    Image(systemName: "person.2").ybzText(.heading).foregroundStyle(YBZ.Palette.textGhost)
+                        .accessibilityHidden(true)
+                    Text("No accounts yet").ybzText(.title)
                     Text("Use Claude Code or Codex once and the account shows up here. Log in to more with /login or codex login.")
-                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.center)
+                        .ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).multilineTextAlignment(.center)
+                    if model.hasNoSwitcher {
+                        Button { model.openSettings(.accounts) } label: {
+                            Label("Set Up Account Switching", systemImage: "arrow.left.arrow.right")
+                        }
+                        .buttonStyle(.ybzPrimary)
+                        .padding(.top, YBZ.Space.s1)
+                        .help("claude-swap and ccswap switch accounts, by hand or before one runs out")
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 let codex = model.accountsKind == .codex
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: YBZ.Space.s2) {
                         if codex {
                             CodexSwapHeader(swap: model.codexSwap)
                             if state.codexAccounts.isEmpty {
                                 Text("Use Codex once and its account shows up here. Add more in Settings › Accounts › Codex.")
-                                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).padding(.top, 8)
+                                    .ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).padding(.top, YBZ.Space.s2)
                             }
                             ForEach(state.codexAccounts) { account in
                                 AccountRow(account: account, isBest: account.id == model.bestCodexAccount?.id)
@@ -59,36 +71,80 @@ struct AccountsPage: View {
                 .scrollIndicators(.never)
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: state.message)
+        .animation(YBZ.Timing.reduced(YBZ.Timing.dialog, reduceMotion), value: state.message)
     }
 }
 
-/// Claude Code or Codex, with how many accounts each has.
+/// Claude Code or Codex, with how many accounts each has: YBZ's segmented control on glass.
 private struct KindPicker: View {
-    @EnvironmentObject private var model: IslandModel
-
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: YBZ.Space.half) {
             ForEach([AgentKind.claude, .codex], id: \.self) { kind in
-                let selected = model.accountsKind == kind
-                let count = kind == .claude ? model.accounts.count : model.codexAccounts.count
-                Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { model.accountsKind = kind } } label: {
-                    HStack(spacing: 5) {
-                        AgentGlyph(kind: kind, size: 8).frame(width: 12, height: 12)
-                        Text(kind.displayName).font(.system(size: 11, weight: .semibold))
-                        Text("\(count)").font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.5))
-                    }
-                    .padding(.horizontal, 9)
-                    .frame(height: 24)
-                    .background(Capsule().fill(.white.opacity(selected ? 0.16 : 0)))
-                    .foregroundStyle(selected ? Color.white : .white.opacity(0.55))
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(PressableStyle())
+                KindSegment(kind: kind)
             }
         }
-        .padding(2)
-        .background(Capsule().fill(.white.opacity(0.06)))
+        .padding(YBZ.Space.half)
+        .ybzInset(radius: YBZ.Radius.control, recessed: true)
+    }
+}
+
+private struct KindSegment: View {
+    @EnvironmentObject private var model: IslandModel
+    @StateObject private var hover = YBZHover()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let kind: AgentKind
+
+    var body: some View {
+        let selected = model.accountsKind == kind
+        let count = kind == .claude ? model.accounts.count : model.codexAccounts.count
+        let shape = RoundedRectangle(cornerRadius: YBZ.Radius.tab, style: .continuous)
+        Button {
+            withAnimation(YBZ.Timing.reduced(YBZ.Timing.tab, NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)) {
+                model.accountsKind = kind
+            }
+        } label: {
+            HStack(spacing: YBZ.Space.s1) {
+                Image(systemName: AgentAvatar.symbol(kind)).ybzText(.caption)
+                Text(kind.displayName).ybzText(.tab)
+                // Muted is never drawn on the active fill: the selected count steps up to secondary.
+                Text("\(count)").ybzText(.caption, numbers: true)
+                    .foregroundStyle(selected ? YBZ.Palette.textSecondary : YBZ.Palette.textMuted)
+            }
+            .padding(.horizontal, YBZ.Space.s2)
+            .frame(height: YBZ.Space.s6)
+            .background(YBZSegmentFill(isSelected: selected))
+            .background(!selected && hover.isHovering ? YBZ.Glass.hover : .clear, in: shape)
+            .foregroundStyle(selected ? YBZ.Palette.textPrimary
+                             : hover.isHovering ? YBZ.Palette.textSecondary : YBZ.Palette.textMuted)
+            .contentShape(shape)
+        }
+        .buttonStyle(PressableStyle())
+        .onHover { hovering in hover.isHovering = hovering }
+        .animation(YBZ.Timing.reduced(YBZ.Timing.hover, reduceMotion), value: hover.isHovering)
+        .accessibilityLabel(kind.displayName)
+        .accessibilityValue(Spoken.count(count, "account", "accounts"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Automatic switching as a chip: on, a white chip on the active fill, with a white dot while
+/// the loop runs; off, a quiet outline.
+private struct AutoChip: View {
+    let isOn: Bool
+    let running: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: YBZ.Radius.chip, style: .continuous)
+        HStack(spacing: YBZ.Space.s1) {
+            Circle().fill(running ? YBZ.Palette.textPrimary : YBZ.Palette.textGhost).frame(width: 6, height: 6)
+            Text(isOn ? "Auto" : "Auto off").ybzText(.caption)
+        }
+        .padding(.horizontal, YBZ.Space.s2)
+        .frame(height: YBZ.Space.s5)
+        .foregroundStyle(isOn ? YBZ.Palette.textPrimary : YBZ.Palette.textMuted)
+        .background(isOn ? YBZ.Glass.active : .clear, in: shape)
+        .overlay(shape.strokeBorder(YBZ.Glass.inputEdge, lineWidth: YBZ.Size.hairline))
+        .contentShape(shape)
     }
 }
 
@@ -99,36 +155,30 @@ private struct ClaudeSwapHeader: View {
     @ObservedObject var swap: ClaudeSwapController
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: YBZ.Space.s2) {
             if swap.executable == nil {
                 Button { model.openSettings(.accounts, anchor: "claude") } label: {
-                    Label("Set up claude-swap", systemImage: "arrow.left.arrow.right").font(.system(size: 10, weight: .semibold))
-                        .padding(.horizontal, 8).frame(height: 20).background(Capsule().fill(Color.purple.opacity(0.3)))
+                    Label("Set up claude-swap", systemImage: "arrow.left.arrow.right")
                 }
-                .buttonStyle(PressableStyle())
+                .buttonStyle(.ybzGhost)
                 .help("claude-swap switches your Claude accounts: install it in Settings › Accounts")
             } else {
-                Chip(text: "claude-swap", color: .purple)
+                Chip(text: "claude-swap")
                 Button { swap.autoSwitch.toggle() } label: {
-                    HStack(spacing: 4) {
-                        Circle().fill(running ? Color.green : .white.opacity(0.3)).frame(width: 6, height: 6)
-                        Text(swap.autoSwitch ? "Auto" : "Auto off").font(.system(size: 10, weight: .semibold, design: .rounded))
-                    }
-                    .padding(.horizontal, 8).frame(height: 18)
-                    .background(Capsule().fill((swap.autoSwitch ? Color.green : .white).opacity(swap.autoSwitch ? 0.18 : 0.08)))
-                    .foregroundStyle(swap.autoSwitch ? Color.green : .white.opacity(0.6))
+                    AutoChip(isOn: swap.autoSwitch, running: running)
                 }
                 .buttonStyle(PressableStyle())
                 .help(swap.autoSwitch ? "claude-swap switches before an account runs out. Tap to turn off." : "Let claude-swap switch before an account runs out")
+                .accessibilityLabel("Automatic switching")
+                .accessibilityValue(swap.autoSwitch ? (running ? "On, running" : "On") : "Off")
                 Button { model.openSettings(.accounts, anchor: "claude/console") } label: {
-                    Image(systemName: "terminal").font(.system(size: 9, weight: .bold))
-                        .frame(width: 20, height: 18).background(Capsule().fill(.white.opacity(0.08)))
-                        .foregroundStyle(.white.opacity(0.65))
+                    Image(systemName: "terminal")
                 }
-                .buttonStyle(PressableStyle())
+                .buttonStyle(.ybzIcon)
                 .help("claude-swap's console: every command and its output")
+                .accessibilityLabel("claude-swap's console")
                 if let last = swap.lastEvent, swap.autoSwitch {
-                    Text(last.summary).font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+                    Text(last.summary).ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).lineLimit(1).privacySensitive()
                 }
             }
             Spacer(minLength: 0)
@@ -148,36 +198,30 @@ private struct CodexSwapHeader: View {
     @ObservedObject var swap: CodexSwapController
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: YBZ.Space.s2) {
             if swap.executable == nil {
                 Button { model.openSettings(.accounts, anchor: "codex") } label: {
-                    Label("Set up ccswap", systemImage: "arrow.left.arrow.right").font(.system(size: 10, weight: .semibold))
-                        .padding(.horizontal, 8).frame(height: 20).background(Capsule().fill(Color.cyan.opacity(0.3)))
+                    Label("Set up ccswap", systemImage: "arrow.left.arrow.right")
                 }
-                .buttonStyle(PressableStyle())
+                .buttonStyle(.ybzGhost)
                 .help("ccswap switches your Codex accounts: install it in Settings › Accounts › Codex")
             } else {
-                Chip(text: "ccswap", color: .cyan)
+                Chip(text: "ccswap")
                 Button { swap.autoSwitch.toggle() } label: {
-                    HStack(spacing: 4) {
-                        Circle().fill(running ? Color.green : .white.opacity(0.3)).frame(width: 6, height: 6)
-                        Text(swap.autoSwitch ? "Auto" : "Auto off").font(.system(size: 10, weight: .semibold, design: .rounded))
-                    }
-                    .padding(.horizontal, 8).frame(height: 18)
-                    .background(Capsule().fill((swap.autoSwitch ? Color.green : .white).opacity(swap.autoSwitch ? 0.18 : 0.08)))
-                    .foregroundStyle(swap.autoSwitch ? Color.green : .white.opacity(0.6))
+                    AutoChip(isOn: swap.autoSwitch, running: running)
                 }
                 .buttonStyle(PressableStyle())
                 .help(swap.autoSwitch ? "ccswap switches Codex before an account runs out. Tap to turn off." : "Let ccswap switch Codex before an account runs out")
+                .accessibilityLabel("Automatic switching for Codex")
+                .accessibilityValue(swap.autoSwitch ? (running ? "On, running" : "On") : "Off")
                 Button { model.openSettings(.accounts, anchor: "codex/console") } label: {
-                    Image(systemName: "terminal").font(.system(size: 9, weight: .bold))
-                        .frame(width: 20, height: 18).background(Capsule().fill(.white.opacity(0.08)))
-                        .foregroundStyle(.white.opacity(0.65))
+                    Image(systemName: "terminal")
                 }
-                .buttonStyle(PressableStyle())
+                .buttonStyle(.ybzIcon)
                 .help("ccswap's console: every command and its output")
+                .accessibilityLabel("ccswap's console")
                 if let last = swap.lastEvent, swap.autoSwitch {
-                    Text(last.summary).font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+                    Text(last.summary).ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).lineLimit(1).privacySensitive()
                 }
             }
             Spacer(minLength: 0)
@@ -192,72 +236,77 @@ private struct CodexSwapHeader: View {
 
 private struct AccountRow: View {
     @EnvironmentObject private var model: IslandModel
-    let account: ClaudeAccount
+    let account: Account
     let isBest: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
-            AccountAvatar(identity: account.identity, size: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(account.identity.displayName).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+        let shape = RoundedRectangle(cornerRadius: YBZ.Radius.control, style: .continuous)
+        HStack(spacing: YBZ.Space.s3) {
+            AccountAvatar(identity: account.identity, size: 32).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: YBZ.Space.half) {
+                HStack(spacing: YBZ.Space.s1) {
+                    Text(account.identity.displayName).ybzText(.tab).lineLimit(1).privacySensitive()
                     if let plan = account.identity.plan {
-                        Text(plan).font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.6))
-                            .padding(.horizontal, 5).frame(height: 15).background(Capsule().fill(.white.opacity(0.1)))
+                        YBZBadge(text: plan)
                     }
                 }
-                Text(account.identity.email).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                Text(account.identity.email).ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted).lineLimit(1).privacySensitive()
             }
             .frame(width: 168, alignment: .leading)
+            .accessibilityElement(children: .combine)
             let windows = account.windows
             if windows.isEmpty {
                 LimitMeter(label: "Week", window: nil)
             } else {
                 // Room for two meters as they are; more (models' weeks too) share it.
-                let width = min(108, (300 - 10 * CGFloat(windows.count - 1)) / CGFloat(windows.count))
+                let width = min(108, (300 - YBZ.Space.s3 * CGFloat(windows.count - 1)) / CGFloat(windows.count))
                 ForEach(windows) { window in
                     LimitMeter(label: window.shortLabel, window: window, width: width)
                 }
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: YBZ.Space.s1)
             action
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(account.isActive ? 0.1 : 0.05)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(border, lineWidth: account.isActive || isBest ? 1 : 0.5))
+        .padding(.horizontal, YBZ.Space.s3)
+        .padding(.vertical, YBZ.Space.s2)
+        .background(account.isActive ? YBZ.Glass.active : YBZ.Glass.hover, in: shape)
+        .overlay(shape.strokeBorder(border, lineWidth: YBZ.Size.hairline))
+        .accessibilityElement(children: .contain)
     }
 
+    /// The account in use gets a brighter edge (red once it has actually run out); the one with
+    /// the most room a control edge; the rest YBZ's hairline.
     private var border: Color {
-        if account.isActive { return account.isAtLimit ? .orange.opacity(0.6) : .green.opacity(0.4) }
-        return isBest ? .orange.opacity(0.45) : .white.opacity(0.07)
+        if account.isActive { return account.isAtLimit ? YBZ.Palette.error : YBZ.Palette.textMuted }
+        return isBest ? YBZ.Glass.inputEdge : YBZ.Glass.hairline
     }
 
     @ViewBuilder private var action: some View {
         if account.isActive {
-            Chip(text: account.isAtLimit ? "Out of room" : "In use", color: account.isAtLimit ? .orange : .green)
+            Chip(text: account.isAtLimit ? "Out of room" : "In use", tone: account.isAtLimit ? .error : .strong)
         } else if model.accountsState.switching == account.id {
-            ProgressView().controlSize(.small).frame(width: 64)
+            ProgressView().controlSize(.small).frame(width: 64).accessibilityLabel("Switching")
         } else if account.needsLogin {
-            Chip(text: "Sign in again", color: .orange)
+            Chip(text: "Sign in again", tone: .strong)
                 .help(account.kind == .codex ? "Sign in to \(account.identity.email) again in Settings › Accounts › Codex" : "Log in to \(account.identity.email) once with /login in Claude Code")
         } else if account.switcher != nil {
+            // The best account's Switch is the page's primary action; the others are ghost.
             Button { model.switchAccount(account) } label: {
-                Text(isBest ? "Switch ★" : "Switch").font(.system(size: 11, weight: .semibold)).padding(.horizontal, 10).frame(height: 26)
-                    .contentShape(Capsule())
+                Text(isBest ? "Switch ★" : "Switch")
             }
-            .buttonStyle(PressableStyle())
-            .liquidGlass(in: Capsule(), tint: isBest ? Color.orange.opacity(0.35) : nil, interactive: true)
+            .buttonStyle(YBZButtonStyle(kind: isBest ? .primary : .ghost))
             .disabled(model.accountsState.switching != nil)
             .help(isBest ? "The account with the most room" : "Use this account in \(account.kind.displayName)")
+            .accessibilityLabel(isBest ? "Switch, the account with the most room" : "Switch to this account")
         } else if account.kind == .codex ? model.accountsState.ccswapInstalled : model.accountsState.claudeSwapInstalled {
-            Text(account.kind == .codex ? "Not in ccswap" : "Not in claude-swap").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+            Text(account.kind == .codex ? "Not in ccswap" : "Not in claude-swap").ybzText(.caption).foregroundStyle(YBZ.Palette.textMuted)
                 .help(account.kind == .codex ? "Add it in Settings › Accounts › Codex" : "Add it in Settings › Accounts")
         }
     }
 }
 
-/// One limit as a thin bar, its percentage and when it resets.
+/// One limit as YBZ's progress bar, its percentage and when it resets. White however full:
+/// red only once the limit has actually run out.
 struct LimitMeter: View {
     let label: String
     let window: RateLimitWindow?
@@ -265,38 +314,38 @@ struct LimitMeter: View {
 
     var body: some View {
         let used = window.map { min(max($0.usedPercent, 0), 100) }
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4) {
-                Text(label).font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+        let exhausted = (used ?? 0) >= 100
+        VStack(alignment: .leading, spacing: YBZ.Space.s1) {
+            HStack(spacing: YBZ.Space.s1) {
+                Text(label).ybzText(.micro).foregroundStyle(YBZ.Palette.textMuted)
                 Spacer(minLength: 0)
-                Text(used.map { "\(Int($0.rounded()))%" } ?? "—").font(.system(size: 10, weight: .bold, design: .rounded)).monospacedDigit()
+                Text(used.map { "\(Int($0.rounded()))%" } ?? "—").ybzText(.caption, numbers: true)
+                    .foregroundStyle(exhausted ? YBZ.Palette.errorText : YBZ.Palette.textPrimary)
             }
-            Capsule().fill(.white.opacity(0.12)).frame(height: 4)
-                .overlay(alignment: .leading) {
-                    Capsule().fill(color(used ?? 0)).frame(width: width * CGFloat((used ?? 0) / 100), height: 4)
-                }
+            YBZProgressBar(value: (used ?? 0) / 100, isError: exhausted)
             Text(window?.resetsAt.map { "resets \(Format.until($0))" } ?? (used == nil ? "not seen yet" : "fresh"))
-                .font(.system(size: 9)).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
+                .ybzText(.caption, numbers: true).foregroundStyle(YBZ.Palette.textMuted).lineLimit(1)
         }
         .frame(width: width)
-    }
-
-    private func color(_ used: Double) -> Color {
-        used >= 90 ? .red : used >= 70 ? .orange : .green
+        // A gauge, read as one: "Week limit, 42% used, resets in 3 days".
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) limit")
+        .accessibilityValue(used.map { "\(Int($0.rounded()))% used" + (window?.resetsAt.map { ", resets in \(Spoken.duration($0.timeIntervalSinceNow))" } ?? "") }
+                            ?? "Not seen yet")
     }
 }
 
-/// Initials on a color picked from the email, so each account keeps its color.
+/// Initials on a glass circle. YBZ is monochrome, so accounts are told apart by their
+/// initials and names, not by a colour.
 struct AccountAvatar: View {
-    let identity: ClaudeAccountIdentity
-    var size: CGFloat = 30
+    let identity: AccountIdentity
+    var size: CGFloat = 32
 
     var body: some View {
-        let hue = Double(identity.email.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }) / 65_535
         Circle()
-            .fill(LinearGradient(colors: [Color(hue: hue, saturation: 0.55, brightness: 0.95), Color(hue: hue, saturation: 0.7, brightness: 0.65)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(Text(initials).font(.system(size: size * 0.38, weight: .bold, design: .rounded)).foregroundStyle(.white))
+            .fill(YBZ.Glass.active)
+            .overlay(Circle().strokeBorder(YBZ.Glass.inputEdge, lineWidth: YBZ.Size.hairline))
+            .overlay(Text(initials).ybzText(size >= 36 ? .tab : .label).foregroundStyle(YBZ.Palette.textPrimary))
             .frame(width: size, height: size)
     }
 

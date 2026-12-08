@@ -71,7 +71,7 @@
         <div><div class="shot"><img src="https://raw.githubusercontent.com/charonova/LiveIsland/main/demo/island-activity.png" alt="Activity tab"></div><p class="caption">Activity: timers, calendar, devices</p></div>
       </div>
       <ul>
-        <li><b>Media</b>: any player, with a real waveform, the cover's glow, scrubbing, ±15 s, Up Next and Recently Played</li>
+        <li><b>Media</b>: any player, with a real waveform, the cover's glow, scrubbing, ±15 s, Up Next and Recently Played. <b>Sing With Me</b> (off until you turn it on) shows the song's lyrics in time with it, in a small lyrics card under the notch, any size and look you like</li>
         <li><b>Agents</b>: every Claude Code and Codex session (working, needs you, done, idle). Click one to jump to its window or Terminal tab, or copy its resume command. Rings show each tool's limits: the week, 5 hours when the plan has that limit, and a model's own week</li>
         <li><b>Activity</b>: timers, calendar, battery, headphones, microphone and camera</li>
         <li><b>Accounts</b>: each account's use, with Switch and Auto (see below)</li>
@@ -123,7 +123,7 @@
       <div class="shot"><img src="https://raw.githubusercontent.com/charonova/LiveIsland/main/demo/console.png" alt="The console"></div>
 
       <h2 id="limits">Claude Code's limits</h2>
-      <p>Claude Code shares its limit percentages (the week, and 5 hours on plans that have that limit) only with its status line. In <b>Settings › AI Agents</b>, click <b>Add to My Status Line</b>. LiveIsland adds three lines to your status line script, after it reads its input, and keeps a copy of the original next to it (<code>*.liveisland-backup</code>). To add them yourself, they're in <a href="https://github.com/charonova/LiveIsland/blob/main/scripts/claude-statusline-snippet.sh"><code>scripts/claude-statusline-snippet.sh</code></a>. Without them, LiveIsland still counts Claude Code's tokens from its transcripts. Codex writes its limits into its sessions, so it needs nothing.</p>
+      <p>Claude Code shares its limit percentages (the week, and 5 hours on plans that have that limit) only with its status line. In <b>Settings › AI Agents</b>, click <b>Add to My Status Line</b>. LiveIsland adds three lines to your status line script, after it reads its input, and keeps a copy of the original next to it (<code>*.liveisland-backup</code>). To add them yourself, copy them from <a href="https://github.com/charonova/LiveIsland/blob/main/Sources/LiveIsland/Support/ClaudeStatusLine.swift"><code>ClaudeStatusLine.swift</code></a>. Without them, LiveIsland still counts Claude Code's tokens from its transcripts. Codex writes its limits into its sessions, so it needs nothing.</p>
 
       <h2 id="links">Links</h2>
       <p>Open these from Shortcuts, Raycast, Alfred or a terminal (<code>open liveisland://open</code>):</p>
@@ -132,6 +132,7 @@
         <tr><td><code>liveisland://open</code> · <code>close</code></td><td>Open or close the island. Add <code>/media</code>, <code>/agents</code>, <code>/activity</code>, <code>/accounts</code> or <code>/accounts/codex</code> to pick a page</td></tr>
         <tr><td><code>liveisland://settings/…</code></td><td><code>general</code>, <code>island</code>, <code>media</code>, <code>agents</code>, <code>accounts</code>, <code>updates</code>, <code>about</code>. After <code>accounts</code>: <code>claude</code> or <code>codex</code>, then <code>automatic</code> or <code>console</code>, as in <code>settings/accounts/codex/console</code></td></tr>
         <tr><td><code>liveisland://timer/5</code></td><td>Start a 5-minute timer</td></tr>
+        <tr><td><code>liveisland://lyrics</code> · <code>lyrics/open</code> · <code>lyrics/close</code></td><td>Show or hide Sing With Me's lyrics</td></tr>
         <tr><td><code>liveisland://update</code> · <code>update/install</code></td><td>Check for a new version, and install it</td></tr>
       </table>
 
@@ -143,6 +144,7 @@
         <li>No analytics, no account. Transcripts, calendar events and everything else stay on your Mac.</li>
         <li>LiveIsland never reads a login. claude-swap keeps Claude's logins in your Keychain, and ccswap keeps Codex's as private files in LiveIsland's folder. The console lives only in memory.</li>
         <li>Network requests: Spotify's cover art, and one GitHub check a day for updates. The switchers ask Anthropic and OpenAI for each account's use, as they do on their own.</li>
+        <li>Sing With Me is the only feature that talks to a third party. Once you turn it on, it sends <a href="https://lrclib.net">LRCLIB</a> the song's title, artist, album and length, and nothing else, only while a song plays and you're looking at the lyrics. Each song is asked for once and kept on your Mac.</li>
       </ul>
 
       <h2 id="faq">Troubleshooting</h2>
@@ -156,8 +158,8 @@
       <h2 id="build">Build from source</h2>
       <p>You need the Xcode Command Line Tools and CMake (<code>brew install cmake</code>, for the media adapter):</p>
       <div class="term">git clone https://github.com/charonova/LiveIsland.git &amp;&amp; cd LiveIsland
-./scripts/install.sh   # builds, copies to ~/Applications and launches
-./scripts/test.sh      # runs the tests</div>
+./scripts/BUILD.sh     # builds LiveIsland and installs it in /Applications, replacing any older copy
+./scripts/TEST.sh      # runs the tests</div>
       <p>See <a href="https://github.com/charonova/LiveIsland/blob/main/AGENTS.md">AGENTS.md</a> for the code layout and the project's rules.</p>
     </main>
   </div>
